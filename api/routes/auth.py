@@ -16,6 +16,11 @@ class RegistroPacienteDTO(BaseModel):
     edad: int
     alergias: str = "Ninguna"
 
+class RegistroDoctorDTO(BaseModel):
+    nombre: str
+    usuario: str
+    password: str
+
 @router.post("/login")
 def login(data: LoginDTO):
     user = AuthService.iniciar_sesion(data.usuario, data.password)
@@ -60,6 +65,20 @@ def registrar_paciente(data: RegistroPacienteDTO):
     )
 
     return {"success": True, "mensaje": "Paciente registrado exitosamente"}
+
+@router.post("/registro-doctor")
+def registrar_doctor(data: RegistroDoctorDTO):
+    ok_user = AuthService.registrar_doctor(
+        nombre=data.nombre,
+        usuario=data.usuario,
+        password=data.password
+    )
+    if not ok_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El nombre de usuario ya se encuentra registrado."
+        )
+    return {"success": True, "mensaje": "Doctor registrado exitosamente"}
 
 @router.get("/doctores")
 def obtener_doctores():
