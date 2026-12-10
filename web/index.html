@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OdontoCloud Web • Portal Multiplataforma</title>
+  <title>OdontoCloud Web • Sistema de Gestión Odontológica</title>
   <link rel="icon" type="image/png" href="/web-assets/logo.png" />
   <link rel="stylesheet" href="/web-assets/styles.css" />
 </head>
 <body>
   <div id="toast-container" aria-live="polite"></div>
 
-  <!-- VISTA LOGIN / REGISTRO -->
+  <!-- VISTA LOGIN / REGISTRO (Misma estética que Desktop) -->
   <main id="auth-view" class="auth-wrapper">
     <section class="auth-card">
       <div class="auth-header">
         <div class="logo-badge"><img src="/web-assets/logo.png" alt="OdontoCloud" /></div>
         <h1>OdontoCloud Web</h1>
-        <p>Portal de respaldo en la nube • Escritorio y Móvil</p>
-        <span id="api-status-pill" class="pill pill-muted">Conectando a API...</span>
+        <p>Inicia sesión para acceder a tu expediente o consultorio</p>
+        <span id="api-status-pill" class="pill pill-muted">● Conectando a Neon PostgreSQL...</span>
       </div>
 
       <div class="auth-tabs">
@@ -26,17 +26,17 @@
       </div>
 
       <form id="login-form" class="form-stack">
-        <label>Usuario
+        <label>Nombre de usuario
           <input id="login-user" type="text" placeholder="ej. admin_doctor o william_p" required />
         </label>
         <label>Contraseña
           <input id="login-pass" type="password" placeholder="••••••••" required />
         </label>
-        <button type="submit" class="btn btn-primary btn-full">Ingresar</button>
+        <button type="submit" class="btn btn-primary btn-full">Iniciar Sesión</button>
         <div class="demo-row">
           <span>Acceso rápido demo:</span>
-          <button type="button" class="btn btn-chip" data-demo-user="admin_doctor" data-demo-pass="12345">Doctor</button>
-          <button type="button" class="btn btn-chip" data-demo-user="william_p" data-demo-pass="12345">Paciente</button>
+          <button type="button" class="btn btn-demo-doc" data-demo-user="admin_doctor" data-demo-pass="12345">Doctor</button>
+          <button type="button" class="btn btn-demo-pac" data-demo-user="william_p" data-demo-pass="12345">Paciente</button>
         </div>
       </form>
 
@@ -63,14 +63,14 @@
     </section>
   </main>
 
-  <!-- VISTA APLICACIÓN AUTENTICADA -->
+  <!-- VISTA APLICACIÓN AUTENTICADA (Misma barra lateral y estructura que Desktop) -->
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar">
       <div class="brand">
         <span class="brand-icon"><img src="/web-assets/logo.png" alt="OdontoCloud" /></span>
         <div>
           <strong>OdontoCloud</strong>
-          <small>Web Cloud Backup</small>
+          <small>Gestión Odontológica Pro</small>
         </div>
       </div>
 
@@ -82,20 +82,20 @@
       <nav id="nav-menu" class="nav-menu"></nav>
 
       <div class="sidebar-footer">
-        <button id="btn-theme" class="btn btn-ghost btn-full" type="button">🌓 Cambiar Tema</button>
-        <button id="btn-logout" class="btn btn-danger btn-full" type="button">🚪 Cerrar Sesión</button>
+        <button id="btn-theme" class="btn btn-ghost btn-full" type="button">🌓 Modo Oscuro / Claro</button>
+        <button id="btn-logout" class="btn btn-danger btn-full" type="button">✕ Cerrar Sesión</button>
       </div>
     </aside>
 
     <div class="main-area">
       <header class="topbar">
         <div>
-          <h2 id="page-title">Resumen</h2>
-          <small id="page-subtitle">Sincronizado en tiempo real con PostgreSQL Cloud</small>
+          <h2 id="page-title">¡Bienvenido!</h2>
+          <small id="page-subtitle">Panel de Control Odontológico • Neon PostgreSQL Activa</small>
         </div>
-        <div class="topbar-actions">
-          <button id="btn-refresh" class="btn btn-ghost" type="button">🔄 Actualizar</button>
-          <a href="/docs" target="_blank" rel="noopener" class="btn btn-ghost">📘 Swagger</a>
+        <div class="topbar-actions" id="topbar-actions">
+          <button id="btn-refresh" class="btn btn-ghost" type="button">↻ Actualizar</button>
+          <a href="/docs" target="_blank" rel="noopener" class="btn btn-ghost">📘 Swagger API</a>
         </div>
       </header>
 
