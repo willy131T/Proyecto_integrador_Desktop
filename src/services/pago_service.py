@@ -6,8 +6,23 @@ from src.models.pago import Pago
 METODOS_VALIDOS = {"Efectivo", "Tarjeta", "Transferencia"}
 ESTADOS_VALIDOS = {"Pagado", "Pendiente"}
 
+TARIFARIO_PROCEDIMIENTOS: List[Dict] = [
+    {"id": 1, "procedimiento": "Revisión general y diagnóstico", "categoria": "Preventiva", "duracion": "30 min", "precio_base": 450.0, "precio_estimado": "$450.00 MXN", "detalle": "Valoración bucal completa y plan de tratamiento."},
+    {"id": 2, "procedimiento": "Limpieza dental (Profilaxis)", "categoria": "Preventiva", "duracion": "45 min", "precio_base": 650.0, "precio_estimado": "$650.00 MXN", "detalle": "Eliminación de sarro con ultrasonido y pulido."},
+    {"id": 3, "procedimiento": "Resina / Calce estético", "categoria": "Restauración", "duracion": "50 min", "precio_base": 850.0, "precio_estimado": "$750.00 - $950.00 MXN", "detalle": "Obturación estética del tono natural del diente."},
+    {"id": 4, "procedimiento": "Ortodoncia (Ajuste / Revisión)", "categoria": "Ortodoncia", "duracion": "40 min", "precio_base": 850.0, "precio_estimado": "$850.00 MXN", "detalle": "Cambio de ligas, arcos y control mensual."},
+    {"id": 5, "procedimiento": "Dolor agudo / Urgencia", "categoria": "Urgencias", "duracion": "45 min", "precio_base": 900.0, "precio_estimado": "$700.00 - $1,100.00 MXN", "detalle": "Atención inmediata para alivio de dolor o infección."},
+    {"id": 6, "procedimiento": "Extracción dental simple", "categoria": "Cirugía", "duracion": "45 min", "precio_base": 1100.0, "precio_estimado": "$900.00 - $1,300.00 MXN", "detalle": "Incluye anestesia local y sutura simple si aplica."},
+    {"id": 7, "procedimiento": "Blanqueamiento dental LED", "categoria": "Estética", "duracion": "60 min", "precio_base": 2100.0, "precio_estimado": "$1,800.00 - $2,400.00 MXN", "detalle": "Sesión clínica de aclaramiento dental asistido."},
+    {"id": 8, "procedimiento": "Endodoncia (Conductos)", "categoria": "Especialidad", "duracion": "75 min", "precio_base": 3000.0, "precio_estimado": "$2,500.00 - $3,500.00 MXN", "detalle": "Tratamiento de conductos radiculares por especialista."},
+]
+
 
 class PagoService:
+    @staticmethod
+    def obtener_tarifario() -> List[Dict]:
+        return [dict(item) for item in TARIFARIO_PROCEDIMIENTOS]
+
     @staticmethod
     def _serialize(p: Pago) -> Dict:
         return {

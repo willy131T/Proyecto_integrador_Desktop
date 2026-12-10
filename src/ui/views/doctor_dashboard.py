@@ -10,6 +10,7 @@ from src.ui.views.equipo_view import EquipoView
 from src.ui.views.inventario_view import InventarioView
 from src.ui.views.pacientes_view import PacientesView
 from src.ui.views.pagos_view import PagosView
+from src.ui.views.precios_view import PreciosView
 from src.ui.views.resumen_view import ResumenView
 
 
@@ -46,6 +47,8 @@ class DoctorDashboard(ctk.CTkFrame):
             InventarioView(self.content_frame, self._exportar_csv_archivo)
         elif view_id == "pagos":
             PagosView(self.content_frame, self._exportar_csv_archivo)
+        elif view_id == "precios":
+            PreciosView(self.content_frame)
         elif view_id == "bi_reportes":
             BIView(self.content_frame, self._exportar_csv_archivo)
         elif view_id == "nuevo_doctor":

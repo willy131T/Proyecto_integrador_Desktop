@@ -122,10 +122,12 @@ function enterApp() {
           ["pacientes", "👥 Expedientes"],
           ["inventario", "📦 Inventario"],
           ["pagos", "💳 Pagos"],
+          ["precios", "💲 Precios Estimados"],
           ["equipo", "👨‍⚕️ Equipo Médico"],
         ]
       : [
           ["mi_portal", "🏠 Mi Portal"],
+          ["precios", "💲 Precios Estimados"],
           ["agendar_paciente", "➕ Agendar Cita"],
         ];
 
@@ -157,6 +159,7 @@ async function renderView(view) {
     else if (view === "pacientes") await viewPacientes(container);
     else if (view === "inventario") await viewInventario(container);
     else if (view === "pagos") await viewPagos(container);
+    else if (view === "precios") await viewPrecios(container);
     else if (view === "equipo") await viewEquipo(container);
     else if (view === "mi_portal") await viewMiPortal(container);
     else if (view === "agendar_paciente") await viewAgendarPaciente(container);
@@ -596,23 +599,122 @@ window.abrirCheckoutSimulado = (idPago, concepto, monto) => {
   };
 };
 
+const TARIFARIO_FALLBACK = [
+  { id: 1, procedimiento: "Revisión general y diagnóstico", categoria: "Preventiva", duracion: "30 min", precio_estimado: "$450.00 MXN", detalle: "Valoración bucal completa y plan de tratamiento." },
+  { id: 2, procedimiento: "Limpieza dental (Profilaxis)", categoria: "Preventiva", duracion: "45 min", precio_estimado: "$650.00 MXN", detalle: "Eliminación de sarro con ultrasonido y pulido." },
+  { id: 3, procedimiento: "Resina / Calce estético", categoria: "Restauración", duracion: "50 min", precio_estimado: "$750.00 - $950.00 MXN", detalle: "Obturación estética del tono natural del diente." },
+  { id: 4, procedimiento: "Ortodoncia (Ajuste / Revisión)", categoria: "Ortodoncia", duracion: "40 min", precio_estimado: "$850.00 MXN", detalle: "Cambio de ligas, arcos y control mensual." },
+  { id: 5, procedimiento: "Dolor agudo / Urgencia", categoria: "Urgencias", duracion: "45 min", precio_estimado: "$700.00 - $1,100.00 MXN", detalle: "Atención inmediata para alivio de dolor o infección." },
+  { id: 6, procedimiento: "Extracción dental simple", categoria: "Cirugía", duracion: "45 min", precio_estimado: "$900.00 - $1,300.00 MXN", detalle: "Incluye anestesia local y sutura simple si aplica." },
+  { id: 7, procedimiento: "Blanqueamiento dental LED", categoria: "Estética", duracion: "60 min", precio_estimado: "$1,800.00 - $2,400.00 MXN", detalle: "Sesión clínica de aclaramiento dental asistido." },
+  { id: 8, procedimiento: "Endodoncia (Conductos)", categoria: "Especialidad", duracion: "75 min", precio_estimado: "$2,500.00 - $3,500.00 MXN", detalle: "Tratamiento de conductos radiculares por especialista." },
+];
+
+async function obtenerTarifarioWeb() {
+  try {
+    const res = await apiFetch("/api/pagos/precios");
+    if (res && Array.isArray(res.procedimientos) && res.procedimientos.length) return res.procedimientos;
+  } catch {}
+  return TARIFARIO_FALLBACK;
+}
+
+async function viewPrecios(el) {
+  $("page-title").textContent = "Precios Estimados por Procedimiento";
+  const items = await obtenerTarifarioWeb();
+  const cats = ["Todas", ...new Set(items.map((i) => i.categoria))];
+  const esPaciente = currentUser && currentUser.rol !== "dentista";
+
+  el.innerHTML = `
+    <div class="card" style="border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.08)">
+      <strong style="color:var(--warning)">⚠️ Costos orientativos en MXN:</strong>
+      <span style="color:var(--muted)"> los montos finales pueden variar según la valoración clínica del odontólogo.</span>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1">
+          <input id="pr-search" placeholder="🔍 Buscar procedimiento..." style="max-width:260px" />
+          <select id="pr-cat" style="max-width:170px">${cats.map((c) => `<option>${c}</option>`).join("")}</select>
+        </div>
+        <span id="pr-count" class="pill pill-muted">${items.length} servicios</span>
+      </div>
+    </div>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>Procedimiento</th><th>Categoría</th><th>Duración</th><th>Precio Estimado</th><th>Detalle</th>${esPaciente ? "<th>Acción</th>" : ""}</tr></thead>
+        <tbody id="pr-tbody"></tbody>
+      </table>
+    </div>`;
+
+  const pintar = () => {
+    const q = $("pr-search").value.trim().toLowerCase();
+    const cat = $("pr-cat").value;
+    const filtrados = items.filter((i) => (cat === "Todas" || i.categoria === cat) && (!q || i.procedimiento.toLowerCase().includes(q) || i.detalle.toLowerCase().includes(q)));
+    $("pr-count").textContent = `${filtrados.length} servicios`;
+    $("pr-tbody").innerHTML = filtrados.map((i) => `
+      <tr>
+        <td><strong>${i.procedimiento}</strong></td>
+        <td><span class="pill pill-muted">${i.categoria}</span></td>
+        <td>${i.duracion}</td>
+        <td><strong style="color:var(--success)">${i.precio_estimado}</strong></td>
+        <td style="color:var(--muted)">${i.detalle}</td>
+        ${esPaciente ? `<td><button class="btn btn-primary btn-sm" onclick="agendarConProcedimiento(${JSON.stringify(i.procedimiento).replace(/"/g, '&quot;')})">➕ Agendar</button></td>` : ""}
+      </tr>`).join("");
+  };
+  $("pr-search").oninput = pintar;
+  $("pr-cat").onchange = pintar;
+  pintar();
+}
+
+window.agendarConProcedimiento = async (proc) => {
+  window.__motivoPreseleccionado = proc;
+  await renderView("agendar_paciente");
+};
+
 async function viewAgendarPaciente(el) {
   $("page-title").textContent = "Agendar Nueva Cita";
-  const docs = await apiFetch("/api/auth/doctores");
+  const [docs, tarifario] = await Promise.all([apiFetch("/api/auth/doctores"), obtenerTarifarioWeb()]);
+  const pre = window.__motivoPreseleccionado || "";
+  window.__motivoPreseleccionado = "";
+
   el.innerHTML = `
-    <div class="card" style="max-width:540px">
+    <div class="card" style="max-width:560px">
       <form id="form-pac-cita" class="form-stack">
         <label>Odontólogo<select id="pc-doc">${docs.doctores.map((d) => `<option>${d}</option>`).join("")}</select></label>
         <div class="grid-2">
           <label>Fecha (DD/MM/YYYY)<input id="pc-fec" value="22/12/2026" required /></label>
           <label>Hora (HH:MM)<input id="pc-hor" value="10:30" required /></label>
         </div>
-        <label>Motivo<input id="pc-mot" value="Limpieza dental (Profilaxis)" required /></label>
+        <label>Procedimiento / Motivo
+          <select id="pc-mot-sel">
+            ${tarifario.map((t) => `<option value="${t.procedimiento}" data-precio="${t.precio_estimado}" ${t.procedimiento === pre ? "selected" : ""}>${t.procedimiento} (${t.precio_estimado})</option>`).join("")}
+            <option value="Otro">Otro procedimiento...</option>
+          </select>
+        </label>
+        <div id="pc-precio-badge" class="pill pill-ok" style="align-self:flex-start">💲 Costo estimado: ${tarifario[0].precio_estimado}</div>
+        <label id="pc-otro-wrap" class="hidden">Especificar motivo<input id="pc-mot" placeholder="Describe tu consulta..." /></label>
         <button class="btn btn-primary" type="submit">Confirmar Cita</button>
       </form>
     </div>`;
+
+  const syncMotivo = () => {
+    const sel = $("pc-mot-sel");
+    const opt = sel.options[sel.selectedIndex];
+    if (sel.value === "Otro") {
+      $("pc-otro-wrap").classList.remove("hidden");
+      $("pc-precio-badge").textContent = "💲 Costo estimado: Sujeto a valoración en clínica";
+    } else {
+      $("pc-otro-wrap").classList.add("hidden");
+      $("pc-precio-badge").textContent = `💲 Costo estimado: ${opt.dataset.precio || "$450.00 MXN"}`;
+    }
+  };
+  $("pc-mot-sel").onchange = syncMotivo;
+  syncMotivo();
+
   $("form-pac-cita").onsubmit = async (e) => {
     e.preventDefault();
+    const selVal = $("pc-mot-sel").value;
+    const motivoFinal = selVal === "Otro" ? $("pc-mot").value.trim() : selVal;
+    if (!motivoFinal) { showToast("Escribe el motivo de tu cita.", true); return; }
     try {
       await apiFetch("/api/citas", {
         method: "POST",
@@ -621,7 +723,7 @@ async function viewAgendarPaciente(el) {
           doctor: $("pc-doc").value,
           fecha: $("pc-fec").value.trim(),
           hora: $("pc-hor").value.trim(),
-          motivo: $("pc-mot").value.trim(),
+          motivo: motivoFinal,
         }),
       });
       showToast("¡Cita agendada con éxito!");

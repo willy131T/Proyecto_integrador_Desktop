@@ -10,7 +10,7 @@ class Sidebar(ctk.CTkFrame):
         self.on_logout = on_logout
         self.buttons = {}
 
-        self.grid_rowconfigure(10, weight=1)
+        self.grid_rowconfigure(11, weight=1)
 
         # Encabezado con Logotipo
         self.lbl_logo = ctk.CTkLabel(
@@ -60,14 +60,16 @@ class Sidebar(ctk.CTkFrame):
                 ("pacientes", "▸  Expedientes", 5),
                 ("inventario", "▸  Inventario", 6),
                 ("pagos", "▸  Pagos y Finanzas", 7),
-                ("bi_reportes", "▸  BI y Reportes", 8),
-                ("nuevo_doctor", "▸  Equipo Médico", 9),
+                ("precios", "▸  Precios Estimados", 8),
+                ("bi_reportes", "▸  BI y Reportes", 9),
+                ("nuevo_doctor", "▸  Equipo Médico", 10),
             ]
         else:
             nav_items = [
                 ("dashboard", "▪  Mi Portal", 3),
                 ("mis_pagos", "▸  Mis Pagos", 4),
-                ("agendar", "+  Agendar Cita", 5),
+                ("precios", "▸  Precios Estimados", 5),
+                ("agendar", "+  Agendar Cita", 6),
             ]
 
         for view_id, label, row_idx in nav_items:
@@ -93,7 +95,7 @@ class Sidebar(ctk.CTkFrame):
             command=self._toggle_theme
         )
         self.theme_switch.select()
-        self.theme_switch.grid(row=11, column=0, padx=20, pady=(0, 15), sticky="w")
+        self.theme_switch.grid(row=12, column=0, padx=20, pady=(0, 15), sticky="w")
 
         # Botón Cerrar Sesión
         self.btn_logout = ctk.CTkButton(
@@ -106,7 +108,7 @@ class Sidebar(ctk.CTkFrame):
             height=36,
             command=self.on_logout
         )
-        self.btn_logout.grid(row=12, column=0, padx=15, pady=(0, 20), sticky="ew")
+        self.btn_logout.grid(row=13, column=0, padx=15, pady=(0, 20), sticky="ew")
 
     def set_active_only(self, view_id):
         for vid, btn in self.buttons.items():

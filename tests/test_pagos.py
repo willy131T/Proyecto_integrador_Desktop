@@ -95,3 +95,11 @@ def test_rbac_proteccion_admin_doctor():
     ok, msg = AuthService.eliminar_doctor(admin["id"], "admin_doctor")
     assert ok is False
     assert "administrador" in msg.lower() or "dueño" in msg.lower() or "sesión" in msg.lower()
+
+
+def test_tarifario_precios_estimados():
+    res = client.get("/api/pagos/precios")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data["procedimientos"]) >= 8
+    assert "precio_estimado" in data["procedimientos"][0]

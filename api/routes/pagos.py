@@ -16,6 +16,14 @@ def obtener_resumen():
     return PagoService.obtener_resumen_financiero()
 
 
+@router.get("/precios")
+def obtener_precios_estimados():
+    return {
+        "procedimientos": PagoService.obtener_tarifario(),
+        "nota": "Precios estimados sujetos a valoración clínica presencial.",
+    }
+
+
 @router.get("/paciente/{nombre}")
 def listar_pagos_paciente(nombre: str):
     pagos = PagoService.obtener_pagos_por_paciente(nombre)

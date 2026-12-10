@@ -10,6 +10,7 @@ from src.services.paciente_service import PacienteService
 from src.services.pago_service import PagoService
 from src.ui.components.ui_kit import FastTable, PALETTE, center_modal, create_header, create_kpi_card
 from src.ui.utils.async_ui import run_async, run_parallel
+from src.ui.views.precios_view import PreciosView
 
 
 class PacienteDashboard(ctk.CTkFrame):
@@ -106,6 +107,9 @@ class PacienteDashboard(ctk.CTkFrame):
         # Vista según pestaña elegida en Sidebar
         if self._tab == "mis_pagos":
             self._render_pagos_table(pagos)
+            return
+        if self._tab == "precios":
+            PreciosView(self.body, on_select_procedimiento=self._modal_agendar_cita)
             return
 
         # Vista principal (Citas + Diagnósticos en 2 columnas)
@@ -292,7 +296,7 @@ class PacienteDashboard(ctk.CTkFrame):
 
         btn_confirm.configure(command=_ejecutar)
 
-    def _modal_agendar_cita(self) -> None:
+    def _modal_agendar_cita(self, motivo_inicial: str = "") -> None:
         modal = ctk.CTkToplevel(self)
         modal.title("Agendar Cita Odontológica")
         center_modal(modal, self, 420, 440)
@@ -318,9 +322,20 @@ class PacienteDashboard(ctk.CTkFrame):
         ctk.CTkLabel(modal, text="Motivo de la Cita:", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=30, pady=(4, 2))
         combo_motivo = ctk.CTkComboBox(
             modal,
-            values=["Limpieza dental (Profilaxis)", "Ortodoncia (Ajuste / Revisión)", "Extracción dental", "Dolor agudo / Urgencia", "Revisión general", "Resina / Calce"],
+            values=[
+                "Limpieza dental (Profilaxis)",
+                "Revisión general y diagnóstico",
+                "Resina / Calce estético",
+                "Ortodoncia (Ajuste / Revisión)",
+                "Dolor agudo / Urgencia",
+                "Extracción dental simple",
+                "Blanqueamiento dental LED",
+                "Endodoncia (Conductos)",
+            ],
             width=360,
         )
+        if motivo_inicial:
+            combo_motivo.set(motivo_inicial)
         combo_motivo.pack(pady=(0, 12))
 
         lbl_status = ctk.CTkLabel(modal, text="", font=ctk.CTkFont(size=11), text_color=THEME["danger"])
