@@ -15,6 +15,7 @@ function showToast(msg, isError = false) {
 
 async function apiFetch(path, options = {}) {
   const res = await fetch(`${API}${path}`, {
+    cache: "no-store",
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
   });
@@ -173,11 +174,12 @@ async function viewResumen(el) {
     apiFetch("/api/pagos/resumen"),
   ]);
   const pendientes = citas.citas.filter((c) => c.estado === "Pendiente").length;
+  const totalAlertas = (alertas.alertas || []).length;
   el.innerHTML = `
     <div class="kpi-grid">
       <div class="card kpi-card"><small>Total Pacientes</small><div class="kpi-value" style="color:var(--primary)">${pacs.pacientes.length}</div></div>
       <div class="card kpi-card"><small>Citas Pendientes</small><div class="kpi-value" style="color:var(--secondary)">${pendientes}</div></div>
-      <div class="card kpi-card"><small>Stock Crítico (<=15)</small><div class="kpi-value" style="color:${alertas.total_alertas ? "var(--danger)" : "var(--success)"}">${alertas.total_alertas}</div></div>
+      <div class="card kpi-card"><small>Stock Crítico (<=15)</small><div class="kpi-value" style="color:${totalAlertas ? "var(--danger)" : "var(--success)"}">${totalAlertas}</div></div>
       <div class="card kpi-card"><small>Total Recaudado</small><div class="kpi-value" style="color:var(--success)">$${Number(fin.total_recaudado).toFixed(2)}</div></div>
       <div class="card kpi-card"><small>Saldo Pendiente</small><div class="kpi-value" style="color:var(--warning)">$${Number(fin.total_pendiente).toFixed(2)}</div></div>
     </div>
@@ -304,12 +306,18 @@ async function viewInventario(el) {
     </div>
     <div class="card table-wrap">
       <table>
-        <thead><tr><th>Insumo</th><th>Categoría</th><th>Cantidad</th><th>Estado</th></tr></thead>
+        <thead><tr><th>Insumo</th><th>Categoría</th><th>Cantidad</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>
           ${res.inventario.map((m) => `
             <tr>
-              <td><strong>${m.nombre}</strong></td><td>${m.categoria}</td><td>${m.cantidad}</td>
+              <td><strong>${m.nombre}</strong></td><td>${m.categoria}</td><td><strong>${m.cantidad}</strong></td>
               <td><span class="pill ${m.cantidad <= 15 ? "pill-danger" : "pill-ok"}">${m.cantidad <= 15 ? "STOCK BAJO" : "NORMAL"}</span></td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn btn-ghost btn-sm" onclick="ajustarInsumo(${m.id}, ${JSON.stringify(m.nombre).replace(/"/g, '&quot;')}, ${Math.max(0, m.cantidad - 1)}, ${JSON.stringify(m.categoria).replace(/"/g, '&quot;')})">-1</button>
+                <button class="btn btn-ghost btn-sm" onclick="ajustarInsumo(${m.id}, ${JSON.stringify(m.nombre).replace(/"/g, '&quot;')}, ${m.cantidad + 1}, ${JSON.stringify(m.categoria).replace(/"/g, '&quot;')})">+1</button>
+                <button class="btn btn-primary btn-sm" onclick="editarInsumo(${m.id}, ${JSON.stringify(m.nombre).replace(/"/g, '&quot;')}, ${m.cantidad}, ${JSON.stringify(m.categoria).replace(/"/g, '&quot;')})">✏️</button>
+                <button class="btn btn-danger btn-sm" onclick="eliminarInsumo(${m.id})">🗑️</button>
+              </td>
             </tr>`).join("")}
         </tbody>
       </table>
@@ -321,13 +329,45 @@ async function viewInventario(el) {
         method: "POST",
         body: JSON.stringify({ nombre: $("inv-nom").value.trim(), cantidad: Number($("inv-cant").value), categoria: $("inv-cat").value }),
       });
-      showToast("Insumo agregado.");
+      showToast("Insumo agregado y sincronizado.");
       renderView("inventario");
     } catch (err) {
       showToast(err.message, true);
     }
   };
 }
+
+window.ajustarInsumo = async (id, nombre, cantidad, categoria) => {
+  try {
+    await apiFetch(`/api/inventario/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ nombre, cantidad, categoria }),
+    });
+    showToast(`Stock de "${nombre}" actualizado a ${cantidad}.`);
+    renderView("inventario");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
+
+window.editarInsumo = async (id, nombre, cantidad, categoria) => {
+  const nueva = prompt(`Nueva cantidad para "${nombre}":`, String(cantidad));
+  if (nueva === null) return;
+  const num = Number(nueva);
+  if (Number.isNaN(num) || num < 0) return showToast("Cantidad inválida.", true);
+  await window.ajustarInsumo(id, nombre, num, categoria);
+};
+
+window.eliminarInsumo = async (id) => {
+  if (!confirm("¿Eliminar este insumo del inventario?")) return;
+  try {
+    await apiFetch(`/api/inventario/${id}`, { method: "DELETE" });
+    showToast("Insumo eliminado.");
+    renderView("inventario");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
 
 async function viewPagos(el) {
   $("page-title").textContent = "Pagos y Finanzas";
@@ -399,19 +439,62 @@ async function viewEquipo(el) {
   $("page-title").textContent = "Equipo Médico";
   const res = await apiFetch("/api/auth/doctores/detalle");
   el.innerHTML = `
+    <div class="card">
+      <h3 style="margin-bottom:12px">➕ Registrar Nuevo Doctor</h3>
+      <form id="form-doc" class="inline-form">
+        <label>Nombre completo<input id="doc-nom" placeholder="Ej. Dra. Gómez" required /></label>
+        <label>Usuario único<input id="doc-usr" placeholder="dra_gomez" required /></label>
+        <label>Contraseña<input id="doc-pwd" type="password" placeholder="••••••" required /></label>
+        <button class="btn btn-secondary" type="submit">Crear Doctor</button>
+      </form>
+    </div>
     <div class="card table-wrap">
       <table>
-        <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Acciones</th></tr></thead>
         <tbody>
           ${res.doctores.map((d) => `
             <tr>
               <td><strong>${d.nombre}</strong></td><td>@${d.usuario}</td>
               <td><span class="pill ${d.es_admin_principal ? "pill-warn" : "pill-ok"}">${d.es_admin_principal ? "Dueño / Admin" : "Odontólogo"}</span></td>
+              <td>
+                ${d.es_admin_principal || d.usuario === currentUser.usuario
+                  ? "<span style='color:var(--muted)'>Protegido</span>"
+                  : `<button class="btn btn-danger btn-sm" onclick="eliminarDoctor(${d.id}, ${JSON.stringify(d.nombre).replace(/"/g, '&quot;')})">🗑️ Dar de Baja</button>`}
+              </td>
             </tr>`).join("")}
         </tbody>
       </table>
     </div>`;
+
+  $("form-doc").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await apiFetch("/api/auth/registro-doctor", {
+        method: "POST",
+        body: JSON.stringify({
+          nombre: $("doc-nom").value.trim(),
+          usuario: $("doc-usr").value.trim(),
+          password: $("doc-pwd").value.trim(),
+        }),
+      });
+      showToast("Doctor registrado y sincronizado.");
+      renderView("equipo");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
 }
+
+window.eliminarDoctor = async (id, nombre) => {
+  if (!confirm(`¿Dar de baja al doctor "${nombre}"?`)) return;
+  try {
+    await apiFetch(`/api/auth/doctores/${id}?usuario_solicitante=${encodeURIComponent(currentUser.usuario)}`, { method: "DELETE" });
+    showToast(`Doctor "${nombre}" dado de baja.`);
+    renderView("equipo");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+};
 
 async function viewMiPortal(el) {
   $("page-title").textContent = `Hola, ${currentUser.nombre}`;
