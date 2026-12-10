@@ -12,6 +12,7 @@ for _env_candidate in (
     Path.cwd() / '.env',
     BASE_DIR / '.env',
     BASE_DIR.parent / '.env',
+    BASE_DIR.parent.parent / '.env',
     Path(__file__).resolve().parent.parent / '.env',
 ):
     if _env_candidate.exists():
