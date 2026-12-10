@@ -10,6 +10,8 @@ if str(ROOT_DIR) not in sys.path:
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from config.database import init_db, get_db, check_db_connection
 from src.models.usuario import Usuario
 from src.utils.seed_data import seed_database
@@ -47,11 +49,21 @@ app.include_router(pacientes.router)
 app.include_router(inventario.router)
 app.include_router(pagos.router)
 
+# Portal Web de Respaldo (SPA en /web)
+WEB_DIR = ROOT_DIR / "web"
+if WEB_DIR.exists():
+    app.mount("/web-assets", StaticFiles(directory=str(WEB_DIR)), name="web-assets")
+
+@app.get("/web", tags=["Portal Web"], include_in_schema=False)
+def serve_web_portal():
+    return FileResponse(str(WEB_DIR / "index.html"))
+
 @app.get("/", tags=["General"])
 def root():
     return {
         "status": "online",
         "sistema": "OdontoCloud API REST",
+        "portal_web": "/web",
         "documentacion_swagger": "/docs",
         "documentacion_redoc": "/redoc"
     }

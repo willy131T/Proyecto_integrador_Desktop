@@ -9,6 +9,12 @@ def test_api_root():
     response = client.get("/")
     assert response.status_code == 200
     assert response.json()["status"] == "online"
+    assert response.json()["portal_web"] == "/web"
+
+def test_web_portal_available():
+    response = client.get("/web")
+    assert response.status_code == 200
+    assert "OdontoCloud Web" in response.text
 
 def test_api_health():
     response = client.get("/health")

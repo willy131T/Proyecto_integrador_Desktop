@@ -3,15 +3,17 @@ import subprocess
 from datetime import datetime
 import customtkinter as ctk
 from tkinter import messagebox
-from config.settings import THEME
+from config.settings import THEME, DATABASE_URL
 from src.services.cita_service import CitaService
 from src.services.paciente_service import PacienteService
 from src.services.inventario_service import InventarioService
 from src.services.diagnostico_service import DiagnosticoService
 from src.services.pdf_service import PDFService
 from src.services.auth_service import AuthService
-from src.services.pago_service import PagoService
 from src.services.export_service import ExportService
+from src.ui.utils.async_ui import run_async
+from src.ui.views.pagos_view import PagosView
+from src.ui.views.bi_view import BIView
 
 class DoctorDashboard(ctk.CTkFrame):
     def __init__(self, parent, usuario):
@@ -37,9 +39,9 @@ class DoctorDashboard(ctk.CTkFrame):
         elif view_id == "inventario":
             self._render_inventario()
         elif view_id == "pagos":
-            self._render_pagos()
+            PagosView(self.content_frame, self._exportar_csv_archivo)
         elif view_id == "bi_reportes":
-            self._render_bi_reportes()
+            BIView(self.content_frame, self._exportar_csv_archivo)
         elif view_id == "nuevo_doctor":
             self._render_nuevo_doctor_modal()
 
@@ -47,69 +49,99 @@ class DoctorDashboard(ctk.CTkFrame):
     # 1. VISTA DASHBOARD / RESUMEN
     # ==========================================
     def _render_dashboard(self):
-        # Título
-        lbl = ctk.CTkLabel(
-            self.content_frame,
+        # Encabezado con estado de conexión y refresco manual
+        top = ctk.CTkFrame(self.content_frame, fg_color="transparent")
+        top.pack(fill="x", pady=(0, 16))
+
+        left_hdr = ctk.CTkFrame(top, fg_color="transparent")
+        left_hdr.pack(side="left")
+
+        ctk.CTkLabel(
+            left_hdr,
             text=f"Bienvenido/a, {self.usuario.get('nombre')}",
             font=ctk.CTkFont(size=22, weight="bold")
-        )
-        lbl.pack(anchor="w", pady=(0, 2))
+        ).pack(anchor="w")
 
-        lbl_sub = ctk.CTkLabel(
-            self.content_frame,
+        ctk.CTkLabel(
+            left_hdr,
             text="Panel de Control General • Consultorio Odontológico",
             font=ctk.CTkFont(size=12),
             text_color="#64748B"
-        )
-        lbl_sub.pack(anchor="w", pady=(0, 20))
+        ).pack(anchor="w")
 
-        # Tarjetas de Métricas
-        pacientes = PacienteService.obtener_pacientes()
-        citas = CitaService.obtener_todas_las_citas()
-        citas_pendientes = [c for c in citas if c["estado"] == "Pendiente"]
-        alertas_inv = InventarioService.obtener_alertas_stock_bajo(15)
+        right_hdr = ctk.CTkFrame(top, fg_color="transparent")
+        right_hdr.pack(side="right")
 
-        cards_frame = ctk.CTkFrame(self.content_frame, fg_color="transparent")
-        cards_frame.pack(fill="x", pady=(0, 25))
-        cards_frame.grid_columnconfigure((0, 1, 2), weight=1)
+        db_label = "💾 SQLite Local" if DATABASE_URL.startswith("sqlite") else "☁️ Neon PostgreSQL"
+        db_color = "#64748B" if DATABASE_URL.startswith("sqlite") else "#10B981"
+        ctk.CTkLabel(
+            right_hdr,
+            text=db_label,
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=db_color
+        ).pack(side="left", padx=(0, 10))
 
-        metrics = [
-            ("👥 Total Pacientes", str(len(pacientes)), "#0284C7", 0),
-            ("📅 Citas Pendientes", str(len(citas_pendientes)), "#0D9488", 1),
-            ("⚠️ Stock Bajo (<15)", str(len(alertas_inv)), "#EF4444" if alertas_inv else "#10B981", 2),
-        ]
+        ctk.CTkButton(
+            right_hdr,
+            text="🔄 Actualizar",
+            width=105,
+            height=30,
+            fg_color=("#E2E8F0", "#334155"),
+            text_color=("#0F172A", "#F8FAFC"),
+            command=lambda: self.show_view("dashboard")
+        ).pack(side="left")
 
-        for title, val, color, col in metrics:
-            card = ctk.CTkFrame(cards_frame, fg_color=("#F8FAFC", "#1E293B"), corner_radius=12, border_width=1, border_color=("#E2E8F0", "#334155"))
-            card.grid(row=0, column=col, padx=8, sticky="ew")
+        body = ctk.CTkFrame(self.content_frame, fg_color="transparent")
+        body.pack(fill="both", expand=True)
+        ctk.CTkLabel(body, text="⏳ Cargando métricas en tiempo real...", text_color="#64748B").pack(pady=30)
 
-            lbl_t = ctk.CTkLabel(card, text=title, font=ctk.CTkFont(size=12), text_color="#64748B")
-            lbl_t.pack(anchor="w", padx=16, pady=(14, 2))
+        def _fetch():
+            pacientes = PacienteService.obtener_pacientes()
+            citas = CitaService.obtener_todas_las_citas()
+            alertas_inv = InventarioService.obtener_alertas_stock_bajo(15)
+            return pacientes, citas, alertas_inv
 
-            lbl_v = ctk.CTkLabel(card, text=val, font=ctk.CTkFont(size=28, weight="bold"), text_color=color)
-            lbl_v.pack(anchor="w", padx=16, pady=(0, 14))
+        def _paint(payload):
+            pacientes, citas, alertas_inv = payload
+            for w in body.winfo_children():
+                w.destroy()
 
-        # Sección: Próximas Citas
-        lbl_citas = ctk.CTkLabel(self.content_frame, text="📋 Citas Recientes en Agenda", font=ctk.CTkFont(size=16, weight="bold"))
-        lbl_citas.pack(anchor="w", pady=(10, 10))
+            citas_pendientes = [c for c in citas if c["estado"] == "Pendiente"]
+            cards_frame = ctk.CTkFrame(body, fg_color="transparent")
+            cards_frame.pack(fill="x", pady=(0, 22))
+            cards_frame.grid_columnconfigure((0, 1, 2), weight=1)
 
-        scroll = ctk.CTkScrollableFrame(self.content_frame, height=280, fg_color=("#F8FAFC", "#1E293B"))
-        scroll.pack(fill="both", expand=True)
+            metrics = [
+                ("👥 Total Pacientes", str(len(pacientes)), "#0284C7", 0),
+                ("📅 Citas Pendientes", str(len(citas_pendientes)), "#0D9488", 1),
+                ("⚠️ Stock Bajo (<15)", str(len(alertas_inv)), "#EF4444" if alertas_inv else "#10B981", 2),
+            ]
 
-        if not citas:
-            ctk.CTkLabel(scroll, text="No hay citas registradas.").pack(pady=20)
-        else:
+            for title, val, color, col in metrics:
+                card = ctk.CTkFrame(cards_frame, fg_color=("#F8FAFC", "#1E293B"), corner_radius=12, border_width=1, border_color=("#E2E8F0", "#334155"))
+                card.grid(row=0, column=col, padx=8, sticky="ew")
+                ctk.CTkLabel(card, text=title, font=ctk.CTkFont(size=12), text_color="#64748B").pack(anchor="w", padx=16, pady=(14, 2))
+                ctk.CTkLabel(card, text=val, font=ctk.CTkFont(size=28, weight="bold"), text_color=color).pack(anchor="w", padx=16, pady=(0, 14))
+
+            ctk.CTkLabel(body, text="📋 Citas Recientes en Agenda", font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w", pady=(8, 10))
+            scroll = ctk.CTkScrollableFrame(body, height=280, fg_color=("#F8FAFC", "#1E293B"))
+            scroll.pack(fill="both", expand=True)
+
+            if not citas:
+                ctk.CTkLabel(scroll, text="No hay citas registradas.").pack(pady=20)
+                return
+
             for c in citas[:8]:
                 row = ctk.CTkFrame(scroll, fg_color=("#FFFFFF", "#0F172A"), corner_radius=8)
                 row.pack(fill="x", padx=6, pady=4)
-
                 ctk.CTkLabel(row, text=f"🗓️ {c['fecha']} {c['hora']}", font=ctk.CTkFont(size=12, weight="bold"), width=150, anchor="w").pack(side="left", padx=12, pady=10)
                 ctk.CTkLabel(row, text=f"👤 {c['paciente']}", font=ctk.CTkFont(size=12), width=180, anchor="w").pack(side="left", padx=8)
                 ctk.CTkLabel(row, text=f"👨‍⚕️ {c['doctor']}", font=ctk.CTkFont(size=12), text_color="#64748B", width=140, anchor="w").pack(side="left", padx=8)
                 ctk.CTkLabel(row, text=f"🦷 {c['motivo']}", font=ctk.CTkFont(size=11), anchor="w").pack(side="left", padx=8, fill="x", expand=True)
-
                 badge_color = "#10B981" if c['estado'] == "Completada" else "#0284C7"
                 ctk.CTkLabel(row, text=c['estado'], font=ctk.CTkFont(size=10, weight="bold"), text_color=badge_color, width=80).pack(side="right", padx=12)
+
+        run_async(body, _fetch, _paint, lambda e: messagebox.showerror("Error", str(e)))
 
     # ==========================================
     # 2. VISTA DE CITAS & AGENDA
@@ -795,7 +827,7 @@ class DoctorDashboard(ctk.CTkFrame):
                 messagebox.showerror("No se pudo dar de baja", mensaje)
 
     # ==========================================
-    # 6. MÓDULO DE PAGOS Y FINANZAS
+    # 6. EXPORTACIÓN CSV (COMPARTIDA CON VISTAS MODULARES)
     # ==========================================
     def _exportar_csv_archivo(self, tipo: str):
         try:
@@ -808,181 +840,3 @@ class DoctorDashboard(ctk.CTkFrame):
             messagebox.showinfo("CSV Exportado", f"Archivo generado con éxito:\n\n{path}")
         except Exception as e:
             messagebox.showerror("Error al exportar CSV", str(e))
-
-    def _render_pagos(self):
-        header = ctk.CTkFrame(self.content_frame, fg_color="transparent")
-        header.pack(fill="x", pady=(0, 15))
-
-        ctk.CTkLabel(header, text="Pagos, Cobros y Facturación", font=ctk.CTkFont(size=20, weight="bold")).pack(side="left")
-
-        ctk.CTkButton(
-            header,
-            text="➕ Registrar Cobro",
-            font=ctk.CTkFont(size=12, weight="bold"),
-            fg_color=THEME["primary"],
-            command=self._modal_registrar_pago,
-        ).pack(side="right")
-
-        ctk.CTkButton(
-            header,
-            text="📥 Exportar CSV",
-            font=ctk.CTkFont(size=12, weight="bold"),
-            fg_color=THEME["secondary"],
-            command=lambda: self._exportar_csv_archivo("pagos"),
-        ).pack(side="right", padx=(0, 8))
-
-        resumen = PagoService.obtener_resumen_financiero()
-        cards = ctk.CTkFrame(self.content_frame, fg_color="transparent")
-        cards.pack(fill="x", pady=(0, 15))
-        cards.grid_columnconfigure((0, 1, 2), weight=1)
-
-        kpis = [
-            ("💰 Total Recaudado", f"${resumen['total_recaudado']:,.2f}", "#10B981", 0),
-            ("⏳ Saldo Pendiente", f"${resumen['total_pendiente']:,.2f}", "#F59E0B", 1),
-            ("🧾 Movimientos", str(resumen["cantidad_pagos"]), "#0284C7", 2),
-        ]
-        for titulo, valor, color, col in kpis:
-            card = ctk.CTkFrame(cards, fg_color=("#F8FAFC", "#1E293B"), corner_radius=12, border_width=1, border_color=("#E2E8F0", "#334155"))
-            card.grid(row=0, column=col, padx=6, sticky="ew")
-            ctk.CTkLabel(card, text=titulo, font=ctk.CTkFont(size=11), text_color="#64748B").pack(anchor="w", padx=14, pady=(10, 2))
-            ctk.CTkLabel(card, text=valor, font=ctk.CTkFont(size=22, weight="bold"), text_color=color).pack(anchor="w", padx=14, pady=(0, 10))
-
-        scroll = ctk.CTkScrollableFrame(self.content_frame, fg_color=("#F8FAFC", "#1E293B"))
-        scroll.pack(fill="both", expand=True)
-
-        pagos = PagoService.obtener_todos_los_pagos()
-        if not pagos:
-            ctk.CTkLabel(scroll, text="No hay pagos registrados todavía.").pack(pady=30)
-            return
-
-        for p in pagos:
-            row = ctk.CTkFrame(scroll, fg_color=("#FFFFFF", "#0F172A"), corner_radius=8)
-            row.pack(fill="x", padx=6, pady=4)
-
-            ctk.CTkLabel(row, text=f"👤 {p['nombre_paciente']}", font=ctk.CTkFont(size=12, weight="bold"), width=180, anchor="w").pack(side="left", padx=10, pady=10)
-            ctk.CTkLabel(row, text=f"{p['concepto']} ({p['metodo_pago']})", font=ctk.CTkFont(size=11), anchor="w").pack(side="left", padx=6, fill="x", expand=True)
-            ctk.CTkLabel(row, text=f"${p['monto']:,.2f}", font=ctk.CTkFont(size=12, weight="bold"), text_color="#10B981" if p["estado"] == "Pagado" else "#F59E0B", width=95).pack(side="left", padx=6)
-
-            if p["estado"] == "Pendiente":
-                ctk.CTkButton(
-                    row,
-                    text="✓ Liquidar",
-                    width=75,
-                    height=26,
-                    font=ctk.CTkFont(size=10),
-                    fg_color="#10B981",
-                    command=lambda pid=p["id"]: self._liquidar_pago(pid),
-                ).pack(side="right", padx=6)
-
-            ctk.CTkButton(
-                row,
-                text="🧾 Recibo PDF",
-                width=90,
-                height=26,
-                font=ctk.CTkFont(size=10),
-                fg_color="#0284C7",
-                command=lambda pago=p: self._generar_recibo_pago_pdf(pago),
-            ).pack(side="right", padx=6)
-
-    def _liquidar_pago(self, id_pago: int):
-        PagoService.marcar_como_pagado(id_pago)
-        self.show_view("pagos")
-
-    def _generar_recibo_pago_pdf(self, pago: dict):
-        try:
-            path = PDFService.generar_recibo_pago(
-                paciente_nombre=pago["nombre_paciente"],
-                concepto=pago["concepto"],
-                monto=pago["monto"],
-                metodo_pago=pago["metodo_pago"],
-                estado=pago["estado"],
-                fecha=pago["fecha"],
-                folio=f"P-{pago['id']}",
-            )
-            messagebox.showinfo("Recibo PDF", f"Recibo generado:\n\n{path}")
-            if os.name == "nt":
-                os.startfile(path)
-        except Exception as e:
-            messagebox.showerror("Error", str(e))
-
-    def _modal_registrar_pago(self):
-        modal = ctk.CTkToplevel(self)
-        modal.title("Registrar Pago Odontológico")
-        modal.geometry("420x430")
-        modal.grab_set()
-
-        ctk.CTkLabel(modal, text="Nuevo Registro de Pago", font=ctk.CTkFont(size=17, weight="bold")).pack(pady=(18, 12))
-        pacientes = [p["nombre"] for p in PacienteService.obtener_pacientes()] or ["Paciente General"]
-
-        combo_pac = ctk.CTkComboBox(modal, values=pacientes, width=350)
-        combo_pac.pack(pady=6)
-        entry_conc = ctk.CTkEntry(modal, width=350, placeholder_text="Concepto (ej. Limpieza / Resina)")
-        entry_conc.pack(pady=6)
-        entry_monto = ctk.CTkEntry(modal, width=350, placeholder_text="Monto MXN (ej. 650.00)")
-        entry_monto.pack(pady=6)
-        combo_met = ctk.CTkComboBox(modal, values=["Efectivo", "Tarjeta", "Transferencia"], width=350)
-        combo_met.pack(pady=6)
-        combo_est = ctk.CTkComboBox(modal, values=["Pagado", "Pendiente"], width=350)
-        combo_est.pack(pady=6)
-
-        def _guardar_pago():
-            try:
-                PagoService.registrar_pago(
-                    nombre_paciente=combo_pac.get().strip(),
-                    concepto=entry_conc.get().strip(),
-                    monto=float(entry_monto.get().strip()),
-                    metodo_pago=combo_met.get(),
-                    estado=combo_est.get(),
-                )
-                modal.destroy()
-                self.show_view("pagos")
-            except Exception as e:
-                messagebox.showwarning("Validación", f"Verifica los datos: {e}")
-
-        ctk.CTkButton(modal, text="Guardar Pago", fg_color=THEME["primary"], height=36, command=_guardar_pago).pack(pady=15)
-
-    # ==========================================
-    # 7. BI, GRÁFICAS Y REPORTES
-    # ==========================================
-    def _render_bi_reportes(self):
-        header = ctk.CTkFrame(self.content_frame, fg_color="transparent")
-        header.pack(fill="x", pady=(0, 12))
-        ctk.CTkLabel(header, text="Business Intelligence y Reportes", font=ctk.CTkFont(size=20, weight="bold")).pack(side="left")
-
-        stats = ExportService.obtener_estadisticas_bi()
-        scroll = ctk.CTkScrollableFrame(self.content_frame, fg_color=("#F8FAFC", "#1E293B"))
-        scroll.pack(fill="both", expand=True)
-
-        # Gráfica nativa de Citas por Doctor
-        ctk.CTkLabel(scroll, text="📊 Distribución de Citas por Odontólogo", font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w", padx=14, pady=(12, 6))
-        total_citas = max(stats["total_citas"], 1)
-        for doc, cant in stats["citas_por_doctor"].items():
-            row = ctk.CTkFrame(scroll, fg_color=("#FFFFFF", "#0F172A"), corner_radius=8)
-            row.pack(fill="x", padx=14, pady=3)
-            ctk.CTkLabel(row, text=f"{doc}: {cant} citas", font=ctk.CTkFont(size=11, weight="bold"), width=220, anchor="w").pack(side="left", padx=12, pady=8)
-            bar = ctk.CTkProgressBar(row, progress_color=THEME["primary"])
-            bar.set(cant / total_citas)
-            bar.pack(side="left", fill="x", expand=True, padx=12)
-
-        # Ingresos por método de pago
-        ctk.CTkLabel(scroll, text="💳 Ingresos Recaudados por Método de Pago", font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w", padx=14, pady=(16, 6))
-        tot_rec = max(stats["resumen_financiero"]["total_recaudado"], 1.0)
-        for met, monto in stats["resumen_financiero"]["por_metodo"].items():
-            row = ctk.CTkFrame(scroll, fg_color=("#FFFFFF", "#0F172A"), corner_radius=8)
-            row.pack(fill="x", padx=14, pady=3)
-            ctk.CTkLabel(row, text=f"{met}: ${monto:,.2f}", font=ctk.CTkFont(size=11, weight="bold"), width=220, anchor="w").pack(side="left", padx=12, pady=8)
-            bar = ctk.CTkProgressBar(row, progress_color="#10B981")
-            bar.set(monto / tot_rec)
-            bar.pack(side="left", fill="x", expand=True, padx=12)
-
-        # Alertas de Stock Crítico
-        ctk.CTkLabel(scroll, text=f"⚠️ Alertas de Stock Crítico (<= 15 unidades): {len(stats['alertas_stock'])}", font=ctk.CTkFont(size=15, weight="bold"), text_color="#EF4444" if stats["alertas_stock"] else "#10B981").pack(anchor="w", padx=14, pady=(16, 6))
-        for item in stats["alertas_stock"][:6]:
-            ctk.CTkLabel(scroll, text=f"• {item['nombre']} ({item['categoria']}): {item['cantidad']} unidades", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=24, pady=2)
-
-        # Botones de Exportación CSV
-        exp_frame = ctk.CTkFrame(scroll, fg_color="transparent")
-        exp_frame.pack(fill="x", padx=14, pady=18)
-        ctk.CTkButton(exp_frame, text="📥 Exportar Citas CSV", fg_color=THEME["primary"], command=lambda: self._exportar_csv_archivo("citas")).pack(side="left", padx=6)
-        ctk.CTkButton(exp_frame, text="📥 Exportar Inventario CSV", fg_color=THEME["secondary"], command=lambda: self._exportar_csv_archivo("inventario")).pack(side="left", padx=6)
-        ctk.CTkButton(exp_frame, text="📥 Exportar Pagos CSV", fg_color="#0F766E", command=lambda: self._exportar_csv_archivo("pagos")).pack(side="left", padx=6)

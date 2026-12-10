@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OdontoCloud Web • Portal Multiplataforma</title>
+  <link rel="stylesheet" href="/web-assets/styles.css" />
+</head>
+<body>
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- VISTA LOGIN / REGISTRO -->
+  <main id="auth-view" class="auth-wrapper">
+    <section class="auth-card">
+      <div class="auth-header">
+        <div class="logo-badge">🦷</div>
+        <h1>OdontoCloud Web</h1>
+        <p>Portal de respaldo en la nube • Escritorio y Móvil</p>
+        <span id="api-status-pill" class="pill pill-muted">Conectando a API...</span>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tab-login" class="tab-btn active" type="button">Iniciar Sesión</button>
+        <button id="tab-register" class="tab-btn" type="button">Registrar Paciente</button>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <label>Usuario
+          <input id="login-user" type="text" placeholder="ej. admin_doctor o william_p" required />
+        </label>
+        <label>Contraseña
+          <input id="login-pass" type="password" placeholder="••••••••" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Ingresar</button>
+        <div class="demo-row">
+          <span>Acceso rápido demo:</span>
+          <button type="button" class="btn btn-chip" data-demo-user="admin_doctor" data-demo-pass="12345">Doctor</button>
+          <button type="button" class="btn btn-chip" data-demo-user="william_p" data-demo-pass="12345">Paciente</button>
+        </div>
+      </form>
+
+      <form id="register-form" class="form-stack hidden">
+        <label>Nombre completo
+          <input id="reg-nombre" type="text" placeholder="Nombre y apellidos" required />
+        </label>
+        <div class="grid-2">
+          <label>Edad
+            <input id="reg-edad" type="number" min="1" max="120" value="22" required />
+          </label>
+          <label>Alergias
+            <input id="reg-alergias" type="text" value="Ninguna" />
+          </label>
+        </div>
+        <label>Usuario
+          <input id="reg-user" type="text" placeholder="Usuario único" required />
+        </label>
+        <label>Contraseña
+          <input id="reg-pass" type="password" placeholder="Mínimo 4 caracteres" required />
+        </label>
+        <button type="submit" class="btn btn-secondary btn-full">Crear Cuenta</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- VISTA APLICACIÓN AUTENTICADA -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-icon">🦷</span>
+        <div>
+          <strong>OdontoCloud</strong>
+          <small>Web Cloud Backup</small>
+        </div>
+      </div>
+
+      <div class="user-box">
+        <strong id="user-name">Usuario</strong>
+        <span id="user-role" class="role-tag">Rol</span>
+      </div>
+
+      <nav id="nav-menu" class="nav-menu"></nav>
+
+      <div class="sidebar-footer">
+        <button id="btn-theme" class="btn btn-ghost btn-full" type="button">🌓 Cambiar Tema</button>
+        <button id="btn-logout" class="btn btn-danger btn-full" type="button">🚪 Cerrar Sesión</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Resumen</h2>
+          <small id="page-subtitle">Sincronizado en tiempo real con PostgreSQL Cloud</small>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-refresh" class="btn btn-ghost" type="button">🔄 Actualizar</button>
+          <a href="/docs" target="_blank" rel="noopener" class="btn btn-ghost">📘 Swagger</a>
+        </div>
+      </header>
+
+      <section id="view-content" class="view-content"></section>
+    </div>
+  </div>
+
+  <script src="/web-assets/app.js"></script>
+</body>
+</html>

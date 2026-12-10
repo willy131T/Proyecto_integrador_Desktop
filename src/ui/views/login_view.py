@@ -1,6 +1,7 @@
 ﻿import customtkinter as ctk
 from config.settings import THEME, APP_NAME
 from src.services.auth_service import AuthService
+from src.ui.utils.async_ui import run_async
 
 class LoginView(ctk.CTkFrame):
     def __init__(self, parent, on_login_success, on_go_register):
@@ -145,18 +146,27 @@ class LoginView(ctk.CTkFrame):
             self.lbl_error.configure(text="Por favor ingresa usuario y contraseña.")
             return
 
-        usuario_obj = AuthService.iniciar_sesion(user, pwd)
-        if usuario_obj:
-            self.lbl_error.configure(text="")
-            user_data = {
-                "id": usuario_obj.id,
-                "nombre": usuario_obj.nombre,
-                "usuario": usuario_obj.usuario,
-                "rol": usuario_obj.rol,
-                "edad": usuario_obj.edad,
-                "alergias": usuario_obj.alergias,
-                "tratamiento": usuario_obj.tratamiento
-            }
-            self.on_login_success(user_data)
-        else:
-            self.lbl_error.configure(text="Credenciales incorrectas. Intenta de nuevo.")
+        self.btn_login.configure(state="disabled", text="Verificando...")
+        self.lbl_error.configure(text="")
+
+        def _on_done(usuario_obj):
+            self.btn_login.configure(state="normal", text="Iniciar Sesión")
+            if usuario_obj:
+                user_data = {
+                    "id": usuario_obj.id,
+                    "nombre": usuario_obj.nombre,
+                    "usuario": usuario_obj.usuario,
+                    "rol": usuario_obj.rol,
+                    "edad": usuario_obj.edad,
+                    "alergias": usuario_obj.alergias,
+                    "tratamiento": usuario_obj.tratamiento
+                }
+                self.on_login_success(user_data)
+            else:
+                self.lbl_error.configure(text="Credenciales incorrectas. Intenta de nuevo.")
+
+        def _on_err(exc):
+            self.btn_login.configure(state="normal", text="Iniciar Sesión")
+            self.lbl_error.configure(text=f"Error de conexión: {exc}")
+
+        run_async(self, lambda: AuthService.iniciar_sesion(user, pwd), _on_done, _on_err)
