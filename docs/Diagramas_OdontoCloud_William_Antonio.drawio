@@ -1,0 +1,126 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-11-19T16:40:00.000Z" agent="Antigravity" version="24.0.0" type="device">
+  <diagram id="tab_arq" name="1. Arquitectura Híbrida">
+    <mxGraphModel dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="Cliente Escritorio&#10;Python CustomTkinter" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="120" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Cliente Móvil Android&#10;Java + Retrofit 2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="280" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="Backend Central&#10;FastAPI + Uvicorn (REST)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B1F2A;strokeColor=#00695C;fontColor=#FFFFFF;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="400" y="190" width="230" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="Capa de Servicios&#10;src/services/ (Clean Arch)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="400" y="350" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n5" value="Neon PostgreSQL Cloud&#10;odontocloud-db (US East 1)&#10;+ Fallback SQLite" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#FFF8E1;strokeColor=#F57F17;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="740" y="180" width="180" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="HTTP / Servicios" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="n1" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="HTTPS JSON" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="Reglas de Negocio" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="n3" target="n4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="SQLAlchemy 2.0" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="n3" target="n5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="tab_er" name="2. Modelo Entidad-Relación">
+    <mxGraphModel dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t1" value="usuarios&#10;id, nombre, usuario, password_hash, rol" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="80" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t2" value="pacientes&#10;id, nombre, edad, telefono, correo, alergias" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="240" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t3" value="citas&#10;id, id_paciente (FK), doctor, fecha, hora, estado" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B1F2A;strokeColor=#00695C;fontColor=#FFFFFF;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="420" y="180" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t4" value="diagnosticos&#10;id, nombre_paciente, procedimiento, medicamentos" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="420" y="340" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t5" value="inventario&#10;id, nombre, cantidad, categoria" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="760" y="140" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t6" value="pagos&#10;id, id_cita (FK), paciente, concepto, monto, metodo, estado" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="760" y="280" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="er1" value="1:N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="t2" target="t3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="er2" value="Atiende" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="t1" target="t3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="er3" value="Historial" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="t2" target="t4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="er4" value="Cobro / Saldo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="t3" target="t6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="tab_git" name="3. Distribución Equipo y Git Flow">
+    <mxGraphModel dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="g1" value="Líder &amp; DevOps (William)&#10;Render + Neon + Web + PRs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B1F2A;strokeColor=#00695C;fontColor=#FFFFFF;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="60" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="g2" value="Int. 2: Pagos&#10;feature/modulo-pagos" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="220" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="g3" value="Int. 3: BI &amp; Stock&#10;feature/dashboard-bi" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="290" y="220" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="g4" value="Int. 4: Android&#10;feature/android-sync" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="520" y="220" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="g5" value="Int. 5: QA &amp; Docs&#10;feature/qa-docs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#004D40;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="750" y="220" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="g6" value="Rama main (Protegida)&#10;pytest 23/23 + Android OK" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0B1F2A;strokeColor=#00695C;fontColor=#FFFFFF;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="380" y="380" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ge1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="g1" target="g2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ge2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="g1" target="g3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ge3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="g1" target="g4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ge4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="g1" target="g5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ge5" value="PR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="g2" target="g6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ge6" value="PR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="g3" target="g6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ge7" value="PR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="g4" target="g6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ge8" value="PR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#004D40;strokeWidth=2;" edge="1" parent="1" source="g5" target="g6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

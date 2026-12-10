@@ -25,9 +25,16 @@
    - Catálogo clasificado por categorías (*Medicamentos*, *Materiales*, *Desechables*, *Instrumental*).
    - Indicadores visuales de stock crítico (productos con 15 unidades o menos se marcan en rojo).
 
-6. **Interfaz Gráfica Moderna (CustomTkinter)**:
+6. **Interfaz Gráfica Moderna + Branding OdontoCloud (`CustomTkinter`)**:
    - Soporte nativo para modo oscuro (*Dark Mode*) y claro (*Light Mode*).
-   - Navegación lateral ergonómica y diseño responsivo.
+   - Tablas de alto rendimiento (`FastTable`) con escalado DPI automático, vista modular en `src/ui/views/`, carga asíncrona paralela y menú lateral con icono oficial OdontoCloud.
+
+7. **Catálogo de Precios Estimados y Pagos Simulados**:
+   - Menú **Precios Estimados** en Desktop, Web y Android (`GET /api/pagos/precios`).
+   - Liquidación simulada para pacientes (`PUT /api/pagos/{id}/pagar`) desde Desktop, Web y Android.
+
+8. **Portal Web de Respaldo (`/web`)**:
+   - Interfaz web responsiva servida directamente por FastAPI (`web/index.html`) por si fallan los clientes Desktop o Android.
 
 ---
 
@@ -61,11 +68,12 @@ pytest
 ## ☁️ Producción en la Nube (Live)
 
 - **Backend API (Render):** https://odontocloud-api.onrender.com
+- **Portal Web de Respaldo:** https://odontocloud-api.onrender.com/web
 - **Documentación Swagger:** https://odontocloud-api.onrender.com/docs
 - **Health Check:** https://odontocloud-api.onrender.com/health (`{"status":"ok","database":"connected","engine":"postgresql"}`)
-- **Base de Datos Cloud:** Neon PostgreSQL (`odontocloud-db`, región `AWS US East 1`) configurado vía `.env` (nunca se versionan contraseñas ni `DATABASE_URL`).
-- **Suite Verificada:** 21 pruebas automatizadas `pytest` (`test_api.py`, `test_services.py` y `test_pagos.py`).
-- **Documentación de Usuario:** Consulta [MANUAL_USUARIO.md](MANUAL_USUARIO.md) para guías de Doctor y Paciente.
+- **Base de Datos Cloud:** Neon PostgreSQL (`odontocloud-db`, 6 tablas, región `AWS US East 1`) configurado vía `.env` (nunca se versionan contraseñas ni `DATABASE_URL`).
+- **Suite Verificada:** **23 pruebas automatizadas `pytest`** (`test_api.py`, `test_services.py` y `test_pagos.py`).
+- **Documentación Técnica y Manual:** Consulta [MANUAL_USUARIO.md](MANUAL_USUARIO.md) y la carpeta [docs/](docs/).
 
 ---
 
@@ -86,8 +94,8 @@ pytest
 
 ## 📦 Compilación a Ejecutable Windows (.exe)
 
-Para compilar la aplicación en un ejecutable autónomo que no requiera tener Python instalado:
+Para compilar la aplicación en un ejecutable autónomo con su icono oficial que no requiera abrir la terminal:
 ```powershell
-pyinstaller --noconfirm --onedir --windowed --add-data "config;config" --add-data "src;src" main.py --name "OdontoCloud"
+.\venv\Scripts\python.exe -m PyInstaller --noconfirm --onedir --windowed --name "OdontoCloudDesktop" --icon "assets\odontocloud_icon.ico" --add-data "assets;assets" --collect-all customtkinter --collect-all psycopg --hidden-import psycopg_binary --hidden-import sqlalchemy.dialects.postgresql.psycopg --hidden-import PIL._tkinter_finder --hidden-import bcrypt --hidden-import reportlab --exclude-module pytest --exclude-module uvicorn --exclude-module fastapi main.py
 ```
-El ejecutable se generará dentro de la carpeta `dist/OdontoCloud/OdontoCloud.exe`.
+El ejecutable se genera en `dist\OdontoCloudDesktop\OdontoCloudDesktop.exe` y detecta automáticamente el archivo `.env` de la raíz del proyecto (junto al acceso directo del Escritorio `OdontoCloud Desktop.lnk`).
