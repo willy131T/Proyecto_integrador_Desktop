@@ -1,4 +1,5 @@
 ﻿import customtkinter as ctk
+from config.database import check_db_connection
 from config.settings import THEME, APP_NAME
 from src.services.auth_service import AuthService
 from src.ui.utils.async_ui import run_async
@@ -44,7 +45,29 @@ class LoginView(ctk.CTkFrame):
             font=ctk.CTkFont(size=11),
             text_color="#64748B"
         )
-        self.lbl_subtitulo.pack(pady=(0, 25))
+        self.lbl_subtitulo.pack(pady=(0, 8))
+
+        self.lbl_db_pill = ctk.CTkLabel(
+            self.center_card,
+            text="• Verificando conexión...",
+            font=ctk.CTkFont(size=10, weight="bold"),
+            text_color="#94A3B8",
+            fg_color=("#E2E8F0", "#0F172A"),
+            corner_radius=12,
+            padx=12,
+            pady=3
+        )
+        self.lbl_db_pill.pack(pady=(0, 18))
+
+        run_async(
+            self,
+            check_db_connection,
+            lambda engine: self.lbl_db_pill.configure(
+                text=f"● {'Neon PostgreSQL' if engine == 'postgresql' else 'SQLite Local'} en línea",
+                text_color="#10B981",
+            ),
+            lambda _e: self.lbl_db_pill.configure(text="▲ Modo sin conexión", text_color="#F59E0B"),
+        )
 
         # Inputs
         self.entry_usuario = ctk.CTkEntry(

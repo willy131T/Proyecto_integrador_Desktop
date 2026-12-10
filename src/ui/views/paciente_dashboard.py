@@ -1,180 +1,258 @@
 ﻿from datetime import datetime
+from typing import Dict
 import customtkinter as ctk
 from tkinter import messagebox
 from config.settings import THEME
+from src.services.auth_service import AuthService
 from src.services.cita_service import CitaService
 from src.services.diagnostico_service import DiagnosticoService
 from src.services.paciente_service import PacienteService
-from src.services.auth_service import AuthService
+from src.services.pago_service import PagoService
+from src.ui.components.ui_kit import FastTable, PALETTE, center_modal, create_header, create_kpi_card
+from src.ui.utils.async_ui import run_async, run_parallel
+
 
 class PacienteDashboard(ctk.CTkFrame):
-    def __init__(self, parent, usuario):
+    """Portal del paciente optimizado con carga paralela y pestañas de Citas, Historial y Pagos."""
+
+    def __init__(self, parent, usuario: Dict):
         super().__init__(parent, fg_color=("white", "#0F172A"))
         self.usuario = usuario
+        self._data: Dict = {}
+        self._tab = "dashboard"
 
         self.content_frame = ctk.CTkFrame(self, fg_color="transparent")
-        self.content_frame.pack(fill="both", expand=True, padx=25, pady=20)
+        self.content_frame.pack(fill="both", expand=True, padx=24, pady=18)
 
-        self.show_view("dashboard")
+        create_header(
+            self.content_frame,
+            title=f"¡Hola, {usuario.get('nombre', 'Paciente')}!",
+            subtitle="Tu expediente dental, citas y estado de cuenta sincronizados en la nube",
+            actions=[
+                ("↻ Actualizar", "ghost", self.refresh),
+                ("+ Agendar Cita", THEME["primary"], self._modal_agendar_cita),
+            ],
+        )
 
-    def show_view(self, view_id):
-        for widget in self.content_frame.winfo_children():
-            widget.destroy()
+        self.body = ctk.CTkFrame(self.content_frame, fg_color="transparent")
+        self.body.pack(fill="both", expand=True)
+        self.refresh()
 
-        if view_id in ["dashboard", "mis_citas"]:
-            self._render_portal()
-        elif view_id == "agendar":
+    def show_view(self, view_id: str) -> None:
+        if view_id == "agendar":
             self._modal_agendar_cita()
-            self._render_portal()
+            return
+        self._tab = view_id
+        if self._data:
+            self._paint(self._data)
+        else:
+            self.refresh()
 
-    def _render_portal(self):
-        # 1. Cabecera del Paciente
-        pac_info = PacienteService.obtener_paciente_por_nombre(self.usuario.get("nombre"))
-        edad = pac_info["edad"] if pac_info else self.usuario.get("edad", 0)
-        alergias = pac_info["alergias"] if pac_info else self.usuario.get("alergias", "Ninguna")
+    def refresh(self) -> None:
+        for w in self.body.winfo_children():
+            w.destroy()
+        ctk.CTkLabel(self.body, text="⏳ Cargando tu expediente desde la nube...", text_color=PALETTE["muted"]).pack(pady=40)
 
-        header = ctk.CTkFrame(self.content_frame, fg_color=("#F8FAFC", "#1E293B"), corner_radius=12, border_width=1, border_color=("#E2E8F0", "#334155"))
-        header.pack(fill="x", pady=(0, 20))
-
-        top_row = ctk.CTkFrame(header, fg_color="transparent")
-        top_row.pack(fill="x", padx=20, pady=(15, 6))
-
-        lbl_saludo = ctk.CTkLabel(
-            top_row,
-            text=f"👋 ¡Hola, {self.usuario.get('nombre')}!",
-            font=ctk.CTkFont(size=22, weight="bold"),
-            text_color=THEME["primary"]
+        nombre = self.usuario.get("nombre", "")
+        run_parallel(
+            self,
+            {
+                "paciente": lambda: PacienteService.obtener_paciente_por_nombre(nombre),
+                "proxima": lambda: CitaService.obtener_proxima_cita_paciente(nombre),
+                "citas": lambda: CitaService.obtener_citas_por_paciente(nombre),
+                "diagnosticos": lambda: DiagnosticoService.obtener_diagnosticos_por_paciente(nombre),
+                "pagos": lambda: PagoService.obtener_pagos_por_paciente(nombre),
+                "finanzas": lambda: PagoService.obtener_resumen_financiero(nombre),
+            },
+            self._on_loaded,
+            lambda e: messagebox.showerror("Error", str(e)),
         )
-        lbl_saludo.pack(side="left")
 
-        btn_agendar = ctk.CTkButton(
-            top_row,
-            text="➕ Agendar Nueva Cita",
-            font=ctk.CTkFont(size=12, weight="bold"),
-            fg_color=THEME["primary"],
-            command=self._modal_agendar_cita
+    def _on_loaded(self, payload: Dict) -> None:
+        self._data = payload
+        self._paint(payload)
+
+    def _paint(self, data: Dict) -> None:
+        for w in self.body.winfo_children():
+            w.destroy()
+
+        pac = data.get("paciente") or {}
+        edad = pac.get("edad", self.usuario.get("edad", 0))
+        alergias = pac.get("alergias", self.usuario.get("alergias", "Ninguna"))
+        finanzas = data.get("finanzas") or {"total_recaudado": 0.0, "total_pendiente": 0.0}
+        proxima = data.get("proxima")
+        citas = data.get("citas") or []
+        diags = data.get("diagnosticos") or []
+        pagos = data.get("pagos") or []
+
+        # KPIs superiores del paciente
+        kpis = ctk.CTkFrame(self.body, fg_color="transparent")
+        kpis.pack(fill="x", pady=(0, 14))
+        kpis.grid_columnconfigure((0, 1, 2, 3), weight=1)
+
+        create_kpi_card(kpis, "EDAD / ALERGIAS", f"{edad} años", "#EF4444" if alergias != "Ninguna" else "#10B981", 0, subtitle=f"Alergias: {alergias}")
+        create_kpi_card(
+            kpis, "PRÓXIMA CITA",
+            f"{proxima['fecha']}" if proxima else "Sin citas", "#0284C7", 1,
+            subtitle=f"{proxima['hora']} • {proxima['doctor']}" if proxima else "Agenda una cuando necesites",
         )
-        btn_agendar.pack(side="right")
+        create_kpi_card(kpis, "TOTAL PAGADO", f"${finanzas['total_recaudado']:,.2f}", "#10B981", 2, subtitle=f"{len(pagos)} movimientos")
+        create_kpi_card(
+            kpis, "SALDO PENDIENTE", f"${finanzas['total_pendiente']:,.2f}",
+            "#F59E0B" if finanzas["total_pendiente"] > 0 else "#10B981", 3,
+            subtitle="Al corriente" if finanzas["total_pendiente"] <= 0 else "Por liquidar en clínica",
+        )
 
-        info_badges = ctk.CTkFrame(header, fg_color="transparent")
-        info_badges.pack(fill="x", padx=20, pady=(0, 15))
+        # Vista según pestaña elegida en Sidebar
+        if self._tab == "mis_pagos":
+            self._render_pagos_table(pagos)
+            return
 
-        ctk.CTkLabel(info_badges, text=f"🎂 Edad: {edad} años", font=ctk.CTkFont(size=12)).pack(side="left", padx=(0, 15))
+        # Vista principal (Citas + Diagnósticos en 2 columnas)
+        grid = ctk.CTkFrame(self.body, fg_color="transparent")
+        grid.pack(fill="both", expand=True)
+        grid.grid_columnconfigure((0, 1), weight=1)
+        grid.grid_rowconfigure(0, weight=1)
 
-        alergia_color = THEME["danger"] if alergias != "Ninguna" else THEME["success"]
-        ctk.CTkLabel(info_badges, text=f"⚠️ Alergias: {alergias}", font=ctk.CTkFont(size=12, weight="bold"), text_color=alergia_color).pack(side="left")
+        # Columna 0: Diagnósticos
+        left = ctk.CTkFrame(grid, fg_color=PALETTE["surface"], corner_radius=12, border_width=1, border_color=PALETTE["border"])
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+        ctk.CTkLabel(left, text="🩺 Diagnósticos y Recetas", font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w", padx=16, pady=(14, 6))
 
-        # 2. Tarjeta Destacada de Próxima Cita
-        proxima = CitaService.obtener_proxima_cita_paciente(self.usuario.get("nombre"))
-        cita_card = ctk.CTkFrame(self.content_frame, fg_color=("#E0F2FE", "#082F49"), corner_radius=12, border_width=1, border_color=("#BAE6FD", "#0369A1"))
-        cita_card.pack(fill="x", pady=(0, 20))
-
-        if proxima:
-            ctk.CTkLabel(cita_card, text="📅 TU PRÓXIMA CITA ODONTOLÓGICA", font=ctk.CTkFont(size=11, weight="bold"), text_color=THEME["primary"]).pack(anchor="w", padx=16, pady=(12, 2))
-            ctk.CTkLabel(cita_card, text=f"Fecha: {proxima['fecha']} a las {proxima['hora']} hrs", font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w", padx=16, pady=2)
-            ctk.CTkLabel(cita_card, text=f"👨‍⚕️ Atiende: {proxima['doctor']}  •  🦷 Motivo: {proxima['motivo']}", font=ctk.CTkFont(size=12), text_color="#475569").pack(anchor="w", padx=16, pady=(0, 12))
+        scroll_d = ctk.CTkScrollableFrame(left, fg_color="transparent")
+        scroll_d.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        if not diags:
+            ctk.CTkLabel(scroll_d, text="Sin diagnósticos registrados aún.", text_color=PALETTE["muted"]).pack(pady=24)
         else:
-            ctk.CTkLabel(cita_card, text="📅 Estado de Citas", font=ctk.CTkFont(size=11, weight="bold"), text_color="#64748B").pack(anchor="w", padx=16, pady=(12, 2))
-            ctk.CTkLabel(cita_card, text="No tienes citas agendadas actualmente.", font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=16, pady=(2, 12))
+            for d in diags:
+                card = ctk.CTkFrame(scroll_d, fg_color=PALETTE["surface_alt"], corner_radius=8, border_width=1, border_color=PALETTE["border"])
+                card.pack(fill="x", pady=4)
+                ctk.CTkLabel(card, text=f"🗓️ {d['fecha']}  •  {d['cita_info']}", font=ctk.CTkFont(size=11, weight="bold"), text_color=THEME["primary"], wraplength=330, justify="left", anchor="w").pack(anchor="w", padx=10, pady=(8, 2), fill="x")
+                ctk.CTkLabel(card, text=f"🦷 {d['procedimiento']}", font=ctk.CTkFont(size=11), justify="left", wraplength=330, anchor="w").pack(anchor="w", padx=10, pady=2, fill="x")
+                if d["medicamentos"] and d["medicamentos"] != "Ninguno":
+                    ctk.CTkLabel(card, text=f"💊 {d['medicamentos']}", font=ctk.CTkFont(size=11), text_color="#10B981", justify="left", wraplength=330, anchor="w").pack(anchor="w", padx=10, pady=(2, 8), fill="x")
 
-        # 3. Dos Columnas: Mis Tratamientos / Diagnósticos vs Historial de Citas
-        grid_frame = ctk.CTkFrame(self.content_frame, fg_color="transparent")
-        grid_frame.pack(fill="both", expand=True)
-        grid_frame.grid_columnconfigure((0, 1), weight=1)
+        # Columna 1: Mis Citas (FastTable + Cancelar)
+        right = ctk.CTkFrame(grid, fg_color=PALETTE["surface"], corner_radius=12, border_width=1, border_color=PALETTE["border"])
+        right.grid(row=0, column=1, sticky="nsew")
 
-        # Columna Izquierda: Tratamientos y Diagnósticos
-        left_col = ctk.CTkFrame(grid_frame, fg_color=("#F8FAFC", "#1E293B"), corner_radius=12)
-        left_col.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+        r_hdr = ctk.CTkFrame(right, fg_color="transparent")
+        r_hdr.pack(fill="x", padx=14, pady=(12, 6))
+        ctk.CTkLabel(r_hdr, text="📋 Historial de Citas", font=ctk.CTkFont(size=15, weight="bold")).pack(side="left")
+        btn_cancel = ctk.CTkButton(
+            r_hdr, text="✕ Cancelar Cita", width=110, height=28,
+            fg_color=("#CBD5E1", "#334155"), text_color=("#64748B", "#94A3B8"), state="disabled",
+        )
+        btn_cancel.pack(side="right")
 
-        ctk.CTkLabel(left_col, text="🩺 Diagnósticos y Tratamientos", font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w", padx=16, pady=(14, 6))
+        def _on_sel_cita(sel):
+            if sel and sel[1][-1] == "Pendiente":
+                btn_cancel.configure(state="normal", fg_color="#EF4444", text_color="#FFFFFF")
+            else:
+                btn_cancel.configure(state="disabled", fg_color=("#CBD5E1", "#334155"), text_color=("#64748B", "#94A3B8"))
 
-        scroll_diag = ctk.CTkScrollableFrame(left_col, fg_color="transparent", height=220)
-        scroll_diag.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        tbl = FastTable(
+            right,
+            columns=[
+                ("fecha", "Fecha", 90, "center"),
+                ("hora", "Hora", 65, "center"),
+                ("doctor", "Doctor", 120, "w"),
+                ("motivo", "Motivo", 140, "w"),
+                ("estado", "Estado", 85, "center"),
+            ],
+            on_select=_on_sel_cita,
+            height=9,
+        )
+        tbl.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        tbl.set_rows([
+            (str(c["id"]), (c["fecha"], c["hora"], c["doctor"], c["motivo"], c["estado"]), ("completada" if c["estado"] == "Completada" else "pendiente",))
+            for c in citas
+        ])
 
-        diagnosticos = DiagnosticoService.obtener_diagnosticos_por_paciente(self.usuario.get("nombre"))
-        if not diagnosticos:
-            ctk.CTkLabel(scroll_diag, text="Sin diagnósticos registrados aún.").pack(pady=20)
-        else:
-            for d in diagnosticos:
-                d_card = ctk.CTkFrame(scroll_diag, fg_color=("#FFFFFF", "#0F172A"), corner_radius=8)
-                d_card.pack(fill="x", pady=4)
+        def _cancelar():
+            iid = tbl.get_selected_iid()
+            if iid and messagebox.askyesno("Cancelar Cita", "¿Seguro que deseas cancelar esta cita?"):
+                run_async(self, lambda: CitaService.eliminar_cita(int(iid)), lambda _: self.refresh())
 
-                ctk.CTkLabel(d_card, text=f"🗓️ {d['fecha']} • {d['cita_info']}", font=ctk.CTkFont(size=11, weight="bold"), text_color=THEME["primary"]).pack(anchor="w", padx=10, pady=(8, 2))
-                ctk.CTkLabel(d_card, text=f"🦷 {d['procedimiento']}", font=ctk.CTkFont(size=11), justify="left").pack(anchor="w", padx=10, pady=2)
-                if d['medicamentos'] and d['medicamentos'] != "Ninguno":
-                    ctk.CTkLabel(d_card, text=f"💊 Receta: {d['medicamentos']}", font=ctk.CTkFont(size=11), text_color="#10B981", justify="left").pack(anchor="w", padx=10, pady=(2, 8))
+        btn_cancel.configure(command=_cancelar)
 
-        # Columna Derecha: Todas Mis Citas
-        right_col = ctk.CTkFrame(grid_frame, fg_color=("#F8FAFC", "#1E293B"), corner_radius=12)
-        right_col.grid(row=0, column=1, sticky="nsew")
+    def _render_pagos_table(self, pagos) -> None:
+        tbl = FastTable(
+            self.body,
+            columns=[
+                ("id", "Folio", 70, "center"),
+                ("fecha", "Fecha", 110, "center"),
+                ("concepto", "Concepto", 300, "w"),
+                ("metodo", "Método", 130, "center"),
+                ("monto", "Monto", 120, "center"),
+                ("estado", "Estado", 120, "center"),
+            ],
+        )
+        tbl.pack(fill="both", expand=True)
+        tbl.set_rows([
+            (str(p["id"]), (f"P-{p['id']}", p["fecha"], p["concepto"], p["metodo_pago"], f"${p['monto']:,.2f}", p["estado"]), ("ok" if p["estado"] == "Pagado" else "moderado",))
+            for p in pagos
+        ])
 
-        ctk.CTkLabel(right_col, text="📋 Historial de Citas", font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w", padx=16, pady=(14, 6))
-
-        scroll_citas = ctk.CTkScrollableFrame(right_col, fg_color="transparent", height=220)
-        scroll_citas.pack(fill="both", expand=True, padx=10, pady=(0, 10))
-
-        mis_citas = CitaService.obtener_citas_por_paciente(self.usuario.get("nombre"))
-        if not mis_citas:
-            ctk.CTkLabel(scroll_citas, text="No tienes citas en el historial.").pack(pady=20)
-        else:
-            for c in mis_citas:
-                c_card = ctk.CTkFrame(scroll_citas, fg_color=("#FFFFFF", "#0F172A"), corner_radius=8)
-                c_card.pack(fill="x", pady=4)
-
-                st_color = "#10B981" if c["estado"] == "Completada" else "#0284C7"
-                ctk.CTkLabel(c_card, text=f"🗓️ {c['fecha']} a las {c['hora']}", font=ctk.CTkFont(size=11, weight="bold")).pack(anchor="w", padx=10, pady=(6, 2))
-                ctk.CTkLabel(c_card, text=f"👨‍⚕️ {c['doctor']} • {c['motivo']}", font=ctk.CTkFont(size=11), text_color="#64748B").pack(anchor="w", padx=10, pady=2)
-                ctk.CTkLabel(c_card, text=f"Estado: {c['estado']}", font=ctk.CTkFont(size=10, weight="bold"), text_color=st_color).pack(anchor="w", padx=10, pady=(0, 6))
-
-    def _modal_agendar_cita(self):
+    def _modal_agendar_cita(self) -> None:
         modal = ctk.CTkToplevel(self)
         modal.title("Agendar Cita Odontológica")
-        modal.geometry("420x440")
+        center_modal(modal, self, 420, 440)
         modal.grab_set()
 
-        ctk.CTkLabel(modal, text="Agendar Cita", font=ctk.CTkFont(size=18, weight="bold")).pack(pady=(20, 12))
+        ctk.CTkLabel(modal, text="Agendar Nueva Cita", font=ctk.CTkFont(size=18, weight="bold")).pack(pady=(20, 12))
 
         ctk.CTkLabel(modal, text="Odontólogo Preferido:", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=30, pady=(4, 2))
-        doctores = AuthService.obtener_doctores()
-        combo_doctor = ctk.CTkComboBox(modal, values=doctores, width=360)
-        combo_doctor.pack(pady=(0, 8))
+        combo_doc = ctk.CTkComboBox(modal, values=["Cargando..."], width=360)
+        combo_doc.pack(pady=(0, 8))
+        run_async(modal, AuthService.obtener_doctores, lambda ds: combo_doc.configure(values=ds or ["Doctor Admin"]) or combo_doc.set(ds[0] if ds else "Doctor Admin"))
 
         ctk.CTkLabel(modal, text="Fecha (DD/MM/YYYY):", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=30, pady=(4, 2))
-        entry_fecha = ctk.CTkEntry(modal, width=360, placeholder_text="ej: 15/09/2026")
+        entry_fecha = ctk.CTkEntry(modal, width=360)
         entry_fecha.insert(0, datetime.now().strftime("%d/%m/%Y"))
         entry_fecha.pack(pady=(0, 8))
 
         ctk.CTkLabel(modal, text="Hora (HH:MM):", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=30, pady=(4, 2))
-        entry_hora = ctk.CTkEntry(modal, width=360, placeholder_text="ej: 11:30")
+        entry_hora = ctk.CTkEntry(modal, width=360)
         entry_hora.insert(0, "11:00")
         entry_hora.pack(pady=(0, 8))
 
         ctk.CTkLabel(modal, text="Motivo de la Cita:", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=30, pady=(4, 2))
-        motivos = ["Limpieza dental (Profilaxis)", "Ortodoncia (Ajuste / Revision)", "Extracción dental", "Dolor agudo / Urgencia", "Revisión general", "Resina / Calce", "Otro..."]
-        combo_motivo = ctk.CTkComboBox(modal, values=motivos, width=360)
-        combo_motivo.pack(pady=(0, 15))
+        combo_motivo = ctk.CTkComboBox(
+            modal,
+            values=["Limpieza dental (Profilaxis)", "Ortodoncia (Ajuste / Revisión)", "Extracción dental", "Dolor agudo / Urgencia", "Revisión general", "Resina / Calce"],
+            width=360,
+        )
+        combo_motivo.pack(pady=(0, 12))
 
         lbl_status = ctk.CTkLabel(modal, text="", font=ctk.CTkFont(size=11), text_color=THEME["danger"])
         lbl_status.pack(pady=2)
 
-        def _guardar():
-            doc = combo_doctor.get().strip()
-            fec = entry_fecha.get().strip()
-            hor = entry_hora.get().strip()
-            mot = combo_motivo.get().strip()
+        btn_save = ctk.CTkButton(modal, text="Confirmar Cita", fg_color=THEME["primary"], height=38, width=360)
+        btn_save.pack(pady=10)
 
-            if not doc or not fec or not hor or not mot:
+        def _guardar():
+            doc, fec, hor, mot = combo_doc.get().strip(), entry_fecha.get().strip(), entry_hora.get().strip(), combo_motivo.get().strip()
+            if not doc or doc == "Cargando..." or not fec or not hor or not mot:
                 lbl_status.configure(text="Todos los campos son obligatorios.")
                 return
+            btn_save.configure(state="disabled", text="Agendando...")
+            nombre = self.usuario.get("nombre", "")
 
-            # Comprobar disponibilidad de horario con el doctor
-            if CitaService.verificar_disponibilidad(doc, fec, hor):
-                lbl_status.configure(text=f"❌ El {doc} ya tiene cita el {fec} a las {hor}. Elige otra hora.")
-                return
+            def _do():
+                if CitaService.verificar_disponibilidad(doc, fec, hor):
+                    return False
+                CitaService.agendar_cita(nombre, doc, fec, hor, mot)
+                return True
 
-            CitaService.agendar_cita(self.usuario.get("nombre"), doc, fec, hor, mot)
-            modal.destroy()
-            messagebox.showinfo("Cita Agendada", "¡Tu cita ha sido agendada con éxito!")
-            self._render_portal()
+            run_async(
+                modal,
+                _do,
+                lambda ok: (
+                    (modal.destroy(), messagebox.showinfo("Cita Agendada", "¡Tu cita ha sido agendada con éxito!"), self.refresh())
+                    if ok
+                    else (btn_save.configure(state="normal", text="Confirmar Cita"), lbl_status.configure(text=f"❌ {doc} ya tiene cita el {fec} a las {hor}."))
+                ),
+            )
 
-        ctk.CTkButton(modal, text="Confirmar Cita", fg_color=THEME["primary"], height=38, command=_guardar).pack(pady=10)
+        btn_save.configure(command=_guardar)

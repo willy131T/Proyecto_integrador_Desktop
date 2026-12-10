@@ -1,6 +1,6 @@
-﻿import os
-import sys
+﻿import sys
 import subprocess
+import threading
 from pathlib import Path
 
 # Auto-detección y cambio transparente al entorno virtual
@@ -16,7 +16,6 @@ if venv_python.exists():
         print(f"🔄 Activando entorno virtual automáticamente: {venv_python}")
         sys.exit(subprocess.call([str(venv_python)] + sys.argv))
 
-# Asegurar path raíz para importaciones
 sys.path.insert(0, str(base_dir))
 
 from config.database import init_db, get_db
@@ -24,22 +23,25 @@ from src.models.usuario import Usuario
 from src.utils.seed_data import seed_database
 from src.ui.app import OdontoApp
 
-def main():
+
+def _bootstrap_db_async() -> None:
+    """Sincroniza tablas y datos semilla en segundo plano sin retrasar el arranque de la ventana."""
+    try:
+        init_db()
+        with get_db() as db:
+            if db.query(Usuario).first() is None:
+                print("🌱 Base de datos vacía. Poblado inicial automático en proceso...")
+                seed_database()
+    except Exception as exc:
+        print(f"⚠️ Aviso al sincronizar BD en segundo plano: {exc}")
+
+
+def main() -> None:
     print("🚀 Iniciando OdontoCloud Desktop...")
-    
-    # 1. Asegurar sincronización del esquema en base de datos (PostgreSQL / SQLite)
-    init_db()
-
-    # 2. Si no existen usuarios, cargar datos semilla iniciales
-    with get_db() as db:
-        hay_usuarios = db.query(Usuario).first() is not None
-        if not hay_usuarios:
-            print("🌱 Base de datos vacía. Poblado inicial automático en proceso...")
-            seed_database()
-
-    print("✨ Sistema listo. Abriendo interfaz de escritorio...")
+    threading.Thread(target=_bootstrap_db_async, daemon=True).start()
     app = OdontoApp()
     app.mainloop()
+
 
 if __name__ == "__main__":
     main()

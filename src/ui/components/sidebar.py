@@ -1,5 +1,6 @@
 import customtkinter as ctk
 from config.settings import THEME, APP_NAME
+from src.ui.components.ui_kit import FastTable
 
 class Sidebar(ctk.CTkFrame):
     def __init__(self, parent, usuario, on_navigate, on_logout):
@@ -32,7 +33,7 @@ class Sidebar(ctk.CTkFrame):
         self.user_card = ctk.CTkFrame(self, fg_color=("#E2E8F0", "#1E293B"), corner_radius=10)
         self.user_card.grid(row=2, column=0, padx=15, pady=(0, 20), sticky="ew")
 
-        rol_text = "👨‍⚕️ Odontólogo / Admin" if self.usuario.get("rol") == "dentista" else "👤 Paciente"
+        rol_text = "Odontólogo / Admin" if self.usuario.get("rol") == "dentista" else "Paciente"
         self.lbl_user_name = ctk.CTkLabel(
             self.user_card,
             text=self.usuario.get("nombre", "Usuario"),
@@ -54,19 +55,19 @@ class Sidebar(ctk.CTkFrame):
         nav_items = []
         if self.usuario.get("rol") == "dentista":
             nav_items = [
-                ("dashboard", "📊 Resumen", 3),
-                ("citas", "📅 Agenda de Citas", 4),
-                ("pacientes", "👥 Expedientes", 5),
-                ("inventario", "📦 Inventario", 6),
-                ("pagos", "💳 Pagos y Finanzas", 7),
-                ("bi_reportes", "📈 BI y Reportes", 8),
-                ("nuevo_doctor", "👨‍⚕️ Equipo Médico", 9),
+                ("dashboard", "▪  Resumen", 3),
+                ("citas", "▸  Agenda de Citas", 4),
+                ("pacientes", "▸  Expedientes", 5),
+                ("inventario", "▸  Inventario", 6),
+                ("pagos", "▸  Pagos y Finanzas", 7),
+                ("bi_reportes", "▸  BI y Reportes", 8),
+                ("nuevo_doctor", "▸  Equipo Médico", 9),
             ]
         else:
             nav_items = [
-                ("dashboard", "🏠 Mi Portal", 3),
-                ("mis_citas", "📅 Mis Citas", 4),
-                ("agendar", "➕ Agendar Cita", 5),
+                ("dashboard", "▪  Mi Portal", 3),
+                ("mis_pagos", "▸  Mis Pagos", 4),
+                ("agendar", "+  Agendar Cita", 5),
             ]
 
         for view_id, label, row_idx in nav_items:
@@ -97,7 +98,7 @@ class Sidebar(ctk.CTkFrame):
         # Botón Cerrar Sesión
         self.btn_logout = ctk.CTkButton(
             self,
-            text="🚪 Cerrar Sesión",
+            text="✕  Cerrar Sesión",
             font=ctk.CTkFont(size=12, weight="bold"),
             fg_color="#EF4444",
             hover_color="#DC2626",
@@ -107,12 +108,15 @@ class Sidebar(ctk.CTkFrame):
         )
         self.btn_logout.grid(row=12, column=0, padx=15, pady=(0, 20), sticky="ew")
 
-    def _handle_click(self, view_id):
+    def set_active_only(self, view_id):
         for vid, btn in self.buttons.items():
             if vid == view_id:
                 btn.configure(fg_color=THEME["primary"], text_color="#FFFFFF")
             else:
                 btn.configure(fg_color="transparent", text_color=("#1E293B", "#F8FAFC"))
+
+    def _handle_click(self, view_id):
+        self.set_active_only(view_id)
         self.on_navigate(view_id)
 
     def select_item(self, view_id):
@@ -123,3 +127,4 @@ class Sidebar(ctk.CTkFrame):
             ctk.set_appearance_mode("dark")
         else:
             ctk.set_appearance_mode("light")
+        FastTable.refresh_all_themes()

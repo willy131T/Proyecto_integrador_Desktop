@@ -3,6 +3,10 @@ from collections import Counter
 from datetime import datetime
 from typing import Dict
 from config.settings import REPORTS_DIR
+from src.models.cita import Cita
+from src.models.inventario import Inventario
+from src.models.pago import Pago
+from config.database import get_db
 from src.services.cita_service import CitaService
 from src.services.inventario_service import InventarioService
 from src.services.pago_service import PagoService
@@ -45,13 +49,31 @@ class ExportService:
 
     @staticmethod
     def obtener_estadisticas_bi() -> Dict:
-        citas = CitaService.obtener_todas_las_citas()
-        inventario = InventarioService.obtener_inventario()
-        resumen_fin = PagoService.obtener_resumen_financiero()
+        with get_db() as db:
+            citas = db.query(Cita).all()
+            inventario = db.query(Inventario).all()
+            pagos = db.query(Pago).all()
 
-        citas_por_doctor = dict(Counter(c["doctor"] for c in citas))
-        citas_por_estado = dict(Counter(c["estado"] for c in citas))
-        alertas_stock = [m for m in inventario if m["cantidad"] <= 15]
+        citas_por_doctor = dict(Counter(c.doctor for c in citas))
+        citas_por_estado = dict(Counter(c.estado for c in citas))
+        alertas_stock = [
+            {"id": m.id, "nombre": m.nombre, "cantidad": m.cantidad, "categoria": m.categoria}
+            for m in inventario if m.cantidad <= 15
+        ]
+
+        pagados = [p for p in pagos if p.estado == "Pagado"]
+        pendientes = [p for p in pagos if p.estado == "Pendiente"]
+        por_metodo: Dict[str, float] = {}
+        for p in pagados:
+            por_metodo[p.metodo_pago] = round(por_metodo.get(p.metodo_pago, 0.0) + float(p.monto), 2)
+
+        resumen_fin = {
+            "total_recaudado": round(sum(float(p.monto) for p in pagados), 2),
+            "total_pendiente": round(sum(float(p.monto) for p in pendientes), 2),
+            "cantidad_pagos": len(pagos),
+            "cantidad_pendientes": len(pendientes),
+            "por_metodo": por_metodo,
+        }
 
         return {
             "total_citas": len(citas),

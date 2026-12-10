@@ -64,12 +64,21 @@ class OdontoApp(ctk.CTk):
 
         # Contenedor principal de la vista
         if self.usuario_actual.get("rol") == "dentista":
-            self.dashboard = DoctorDashboard(self, usuario=self.usuario_actual)
+            self.dashboard = DoctorDashboard(
+                self,
+                usuario=self.usuario_actual,
+                on_sync_sidebar=self.navigate_from_dashboard,
+            )
         else:
             self.dashboard = PacienteDashboard(self, usuario=self.usuario_actual)
 
         self.dashboard.grid(row=0, column=1, sticky="nsew")
-        self.sidebar.select_item("dashboard")
+        self.sidebar.set_active_only("dashboard")
+
+    def navigate_from_dashboard(self, view_id):
+        if self.sidebar:
+            self.sidebar.set_active_only(view_id)
+        self.on_navigate(view_id)
 
     def on_navigate(self, view_id):
         if hasattr(self, 'dashboard') and self.dashboard:

@@ -2,6 +2,7 @@
 from config.settings import THEME
 from src.services.auth_service import AuthService
 from src.services.paciente_service import PacienteService
+from src.ui.utils.async_ui import run_async
 
 class RegistroView(ctk.CTkFrame):
     def __init__(self, parent, on_registro_success, on_go_login):
@@ -101,13 +102,21 @@ class RegistroView(ctk.CTkFrame):
             self.lbl_error.configure(text="Por favor ingresa una edad numérica válida.")
             return
 
-        # Registrar en usuarios
-        ok_user = AuthService.registrar_paciente(nombre, usuario, password, edad, alergias)
-        if not ok_user:
-            self.lbl_error.configure(text="El nombre de usuario ya está registrado. Elige otro.")
-            return
+        self.btn_registrar.configure(state="disabled", text="Creando cuenta...")
+        self.lbl_error.configure(text="")
 
-        # Registrar en directorio de pacientes
-        PacienteService.registrar_o_actualizar_paciente(nombre, edad, alergias)
+        def _do_reg():
+            ok_user = AuthService.registrar_paciente(nombre, usuario, password, edad, alergias)
+            if not ok_user:
+                return False
+            PacienteService.registrar_o_actualizar_paciente(nombre, edad, alergias)
+            return True
 
-        self.on_registro_success(usuario)
+        def _after_reg(ok: bool):
+            self.btn_registrar.configure(state="normal", text="Completar Registro")
+            if ok:
+                self.on_registro_success(usuario)
+            else:
+                self.lbl_error.configure(text="El nombre de usuario ya está registrado. Elige otro.")
+
+        run_async(self, _do_reg, _after_reg)
