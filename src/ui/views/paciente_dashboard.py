@@ -177,6 +177,46 @@ class PacienteDashboard(ctk.CTkFrame):
         btn_cancel.configure(command=_cancelar)
 
     def _render_pagos_table(self, pagos) -> None:
+        pendientes = [p for p in pagos if p["estado"] == "Pendiente"]
+
+        bar = ctk.CTkFrame(self.body, fg_color="transparent")
+        bar.pack(fill="x", pady=(0, 10))
+        ctk.CTkLabel(
+            bar,
+            text="💳 Mis Movimientos y Pagos (Doble clic en un pendiente para simular pago)",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(side="left")
+
+        btn_pagar = ctk.CTkButton(
+            bar,
+            text="💳 Pagar Pendiente (Simulado)",
+            width=210,
+            height=34,
+            fg_color="#10B981" if pendientes else ("#CBD5E1", "#334155"),
+            hover_color="#059669",
+            text_color="#FFFFFF" if pendientes else ("#64748B", "#94A3B8"),
+            font=ctk.CTkFont(size=12, weight="bold"),
+            state="normal" if pendientes else "disabled",
+        )
+        btn_pagar.pack(side="right")
+
+        def _on_sel(sel):
+            if sel and sel[1][-1] == "Pendiente":
+                btn_pagar.configure(state="normal", fg_color="#10B981", text_color="#FFFFFF")
+            elif pendientes:
+                btn_pagar.configure(state="normal", fg_color="#10B981", text_color="#FFFFFF")
+            else:
+                btn_pagar.configure(state="disabled", fg_color=("#CBD5E1", "#334155"), text_color=("#64748B", "#94A3B8"))
+
+        def _abrir_pago(_row=None):
+            iid = tbl.get_selected_iid()
+            seleccion = next((p for p in pagos if str(p["id"]) == iid and p["estado"] == "Pendiente"), None)
+            objetivo = seleccion or (pendientes[0] if pendientes else None)
+            if objetivo:
+                self._modal_pago_simulado(objetivo)
+            else:
+                messagebox.showinfo("Al corriente", "No tienes saldos pendientes por pagar.")
+
         tbl = FastTable(
             self.body,
             columns=[
@@ -187,12 +227,70 @@ class PacienteDashboard(ctk.CTkFrame):
                 ("monto", "Monto", 120, "center"),
                 ("estado", "Estado", 120, "center"),
             ],
+            on_select=_on_sel,
+            on_double_click=_abrir_pago,
         )
         tbl.pack(fill="both", expand=True)
         tbl.set_rows([
             (str(p["id"]), (f"P-{p['id']}", p["fecha"], p["concepto"], p["metodo_pago"], f"${p['monto']:,.2f}", p["estado"]), ("ok" if p["estado"] == "Pagado" else "moderado",))
             for p in pagos
         ])
+        btn_pagar.configure(command=_abrir_pago)
+
+    def _modal_pago_simulado(self, pago: Dict) -> None:
+        modal = ctk.CTkToplevel(self)
+        modal.title("Pasarela de Pago Simulada (Demo)")
+        center_modal(modal, self, 430, 440)
+        modal.grab_set()
+
+        ctk.CTkLabel(modal, text="💳 Checkout Simulado OdontoCloud", font=ctk.CTkFont(size=17, weight="bold")).pack(pady=(18, 4))
+        ctk.CTkLabel(
+            modal,
+            text="Simulación escolar • No realiza cargos bancarios reales",
+            font=ctk.CTkFont(size=10, weight="bold"),
+            text_color="#F59E0B",
+        ).pack(pady=(0, 12))
+
+        resumen = ctk.CTkFrame(modal, fg_color=PALETTE["surface_alt"], corner_radius=10, border_width=1, border_color=PALETTE["border"])
+        resumen.pack(fill="x", padx=28, pady=(0, 12))
+        ctk.CTkLabel(resumen, text=f"Folio P-{pago['id']}  •  {pago['concepto']}", font=ctk.CTkFont(size=12, weight="bold")).pack(anchor="w", padx=14, pady=(10, 2))
+        ctk.CTkLabel(resumen, text=f"Total a pagar: ${pago['monto']:,.2f} MXN", font=ctk.CTkFont(size=16, weight="bold"), text_color="#10B981").pack(anchor="w", padx=14, pady=(0, 10))
+
+        ctk.CTkLabel(modal, text="Método de Pago Simulado:", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=28, pady=(4, 2))
+        combo_met = ctk.CTkComboBox(modal, values=["Tarjeta", "Transferencia"], width=374)
+        combo_met.set("Tarjeta")
+        combo_met.pack(pady=(0, 8))
+
+        ctk.CTkLabel(modal, text="Tarjeta / Referencia Demo:", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=28, pady=(4, 2))
+        entry_ref = ctk.CTkEntry(modal, width=374)
+        entry_ref.insert(0, "4532 •••• •••• 8841 (Visa Demo)")
+        entry_ref.pack(pady=(0, 14))
+
+        btn_confirm = ctk.CTkButton(
+            modal,
+            text=f"✓ Pagar ${pago['monto']:,.2f} MXN (Simulado)",
+            fg_color="#10B981",
+            hover_color="#059669",
+            height=40,
+            width=374,
+            font=ctk.CTkFont(size=13, weight="bold"),
+        )
+        btn_confirm.pack(pady=6)
+
+        def _ejecutar():
+            metodo = combo_met.get()
+            btn_confirm.configure(state="disabled", text="Procesando simulación...")
+            run_async(
+                modal,
+                lambda: PagoService.marcar_como_pagado(pago["id"], metodo_pago=metodo),
+                lambda ok: (
+                    modal.destroy(),
+                    messagebox.showinfo("Pago Simulado Aprobado", f"✅ Pago P-{pago['id']} liquidado por ${pago['monto']:,.2f} MXN ({metodo}).") if ok else messagebox.showerror("Error", "No se pudo completar el pago."),
+                    self.refresh(),
+                ),
+            )
+
+        btn_confirm.configure(command=_ejecutar)
 
     def _modal_agendar_cita(self) -> None:
         modal = ctk.CTkToplevel(self)

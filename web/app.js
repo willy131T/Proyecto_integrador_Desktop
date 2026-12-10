@@ -505,6 +505,7 @@ async function viewMiPortal(el) {
   ]);
   const c = prox.proxima_cita;
   const waMsg = encodeURIComponent(`Hola, soy ${currentUser.nombre}. Me comunico desde OdontoCloud Web.`);
+  const listaPagos = pagos.pagos || [];
   el.innerHTML = `
     <div class="kpi-grid">
       <div class="card kpi-card"><small>Total Pagado</small><div class="kpi-value" style="color:var(--success)">$${Number(pagos.total_pagado).toFixed(2)}</div></div>
@@ -518,11 +519,82 @@ async function viewMiPortal(el) {
       </div>
       <p style="margin-top:10px;color:var(--muted)">${c ? `${c.fecha} a las ${c.hora} con <strong>${c.doctor}</strong> — ${c.motivo}` : "No tienes citas pendientes."}</p>
     </div>
+    <div class="card table-wrap">
+      <div class="toolbar" style="margin-bottom:10px">
+        <h3>💳 Estado de Cuenta y Pagos</h3>
+        <span class="pill pill-muted">Simulación disponible en adeudos pendientes</span>
+      </div>
+      ${listaPagos.length ? `
+        <table>
+          <thead><tr><th>Fecha</th><th>Concepto</th><th>Método</th><th>Monto</th><th>Estado</th><th>Acción</th></tr></thead>
+          <tbody>
+            ${listaPagos.map((p) => `
+              <tr>
+                <td>${p.fecha}</td>
+                <td><strong>${p.concepto}</strong></td>
+                <td>${p.metodo_pago}</td>
+                <td><strong>$${Number(p.monto).toFixed(2)}</strong></td>
+                <td><span class="pill ${p.estado === "Pagado" ? "pill-ok" : "pill-warn"}">${p.estado}</span></td>
+                <td>${p.estado === "Pendiente"
+                  ? `<button class="btn btn-success btn-sm" onclick="abrirCheckoutSimulado(${p.id}, ${JSON.stringify(p.concepto).replace(/"/g, '&quot;')}, ${Number(p.monto)})">💳 Pagar (Simulado)</button>`
+                  : "✓ Liquidado"}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>` : "<p style='color:var(--muted)'>No tienes movimientos registrados.</p>"}
+    </div>
     <div class="card">
       <h3 style="margin-bottom:10px">🦷 Historial Clínico</h3>
       ${diags.diagnosticos.length ? diags.diagnosticos.map((d) => `<p style="margin-bottom:8px"><strong>${d.fecha}</strong>: ${d.procedimiento} <small style="color:var(--muted)">(${d.medicamentos || "Sin receta"})</small></p>`).join("") : "<p style='color:var(--muted)'>Sin diagnósticos registrados.</p>"}
     </div>`;
 }
+
+window.abrirCheckoutSimulado = (idPago, concepto, monto) => {
+  const modal = document.createElement("div");
+  modal.className = "modal-backdrop";
+  modal.innerHTML = `
+    <div class="modal-card">
+      <h3 style="margin-bottom:4px">💳 Checkout Simulado OdontoCloud</h3>
+      <p style="font-size:.82rem;color:var(--warning);margin-bottom:14px">Simulación escolar • No realiza cargos bancarios reales</p>
+      <div class="card" style="margin-bottom:14px;padding:12px">
+        <div style="font-size:.9rem;font-weight:600">${concepto}</div>
+        <div style="font-size:1.35rem;font-weight:700;color:var(--success);margin-top:4px">$${Number(monto).toFixed(2)} MXN</div>
+      </div>
+      <form id="form-sim-pago" class="form-stack">
+        <label>Método de pago simulado
+          <select id="sim-met">
+            <option value="Tarjeta">Tarjeta de Débito / Crédito</option>
+            <option value="Transferencia">Transferencia SPEI</option>
+          </select>
+        </label>
+        <label>Tarjeta / Referencia demo
+          <input id="sim-ref" value="4532 •••• •••• 8841 (Visa Demo)" required />
+        </label>
+        <div class="grid-2" style="margin-top:6px">
+          <button type="button" class="btn btn-ghost" id="btn-sim-cancel">Cancelar</button>
+          <button type="submit" class="btn btn-success" id="btn-sim-ok">✓ Pagar Ahora</button>
+        </div>
+      </form>
+    </div>`;
+  document.body.appendChild(modal);
+  $("btn-sim-cancel").onclick = () => modal.remove();
+  $("form-sim-pago").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $("btn-sim-ok");
+    btn.disabled = true;
+    btn.textContent = "Procesando...";
+    try {
+      const metodo = $("sim-met").value;
+      await apiFetch(`/api/pagos/${idPago}/pagar?metodo_pago=${encodeURIComponent(metodo)}`, { method: "PUT" });
+      modal.remove();
+      showToast(`✅ Pago simulado aprobado ($${Number(monto).toFixed(2)} MXN · ${metodo}).`);
+      renderView("mi_portal");
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "✓ Pagar Ahora";
+      showToast(err.message, true);
+    }
+  };
+};
 
 async function viewAgendarPaciente(el) {
   $("page-title").textContent = "Agendar Nueva Cita";
