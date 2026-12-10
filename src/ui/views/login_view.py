@@ -1,6 +1,7 @@
 ﻿import customtkinter as ctk
+from PIL import Image
 from config.database import check_db_connection
-from config.settings import THEME, APP_NAME
+from config.settings import THEME, APP_NAME, ASSETS_DIR
 from src.services.auth_service import AuthService
 from src.ui.utils.async_ui import run_async
 
@@ -24,12 +25,22 @@ class LoginView(ctk.CTkFrame):
         self.center_card.place(relx=0.5, rely=0.5, anchor="center")
 
         # Icono y Encabezado
+        logo_path = ASSETS_DIR / "odontocloud_logo.png"
+        logo_img = None
+        if logo_path.exists():
+            try:
+                pil_logo = Image.open(logo_path)
+                logo_img = ctk.CTkImage(light_image=pil_logo, dark_image=pil_logo, size=(84, 84))
+            except Exception:
+                logo_img = None
+
         self.lbl_icon = ctk.CTkLabel(
             self.center_card,
-            text="🦷",
+            text="" if logo_img else "🦷",
+            image=logo_img,
             font=ctk.CTkFont(size=44)
         )
-        self.lbl_icon.pack(pady=(30, 5))
+        self.lbl_icon.pack(pady=(26, 8))
 
         self.lbl_titulo = ctk.CTkLabel(
             self.center_card,

@@ -1,5 +1,5 @@
 ﻿import customtkinter as ctk
-from config.settings import APP_NAME
+from config.settings import APP_NAME, ASSETS_DIR
 from src.ui.views.login_view import LoginView
 from src.ui.views.registro_view import RegistroView
 from src.ui.views.doctor_dashboard import DoctorDashboard
@@ -13,6 +13,13 @@ class OdontoApp(ctk.CTk):
         self.title(f"{APP_NAME} • Sistema de Gestión Odontológica")
         self.geometry("1180x750")
         self.minsize(1000, 650)
+
+        ico_path = ASSETS_DIR / "odontocloud_icon.ico"
+        if ico_path.exists():
+            try:
+                self.iconbitmap(str(ico_path))
+            except Exception:
+                pass
 
         # Configuración inicial de CustomTkinter
         ctk.set_appearance_mode("dark")

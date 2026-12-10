@@ -1,5 +1,6 @@
 import customtkinter as ctk
-from config.settings import THEME, APP_NAME
+from PIL import Image
+from config.settings import THEME, APP_NAME, ASSETS_DIR
 from src.ui.components.ui_kit import FastTable
 
 class Sidebar(ctk.CTkFrame):
@@ -13,9 +14,20 @@ class Sidebar(ctk.CTkFrame):
         self.grid_rowconfigure(11, weight=1)
 
         # Encabezado con Logotipo
+        logo_path = ASSETS_DIR / "odontocloud_logo.png"
+        logo_img = None
+        if logo_path.exists():
+            try:
+                pil_logo = Image.open(logo_path)
+                logo_img = ctk.CTkImage(light_image=pil_logo, dark_image=pil_logo, size=(34, 34))
+            except Exception:
+                logo_img = None
+
         self.lbl_logo = ctk.CTkLabel(
             self,
-            text=f"🦷 {APP_NAME.split()[0]}",
+            text=f" {APP_NAME.split()[0]}" if logo_img else f"🦷 {APP_NAME.split()[0]}",
+            image=logo_img,
+            compound="left",
             font=ctk.CTkFont(size=20, weight="bold"),
             text_color=THEME["primary"]
         )
