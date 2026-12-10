@@ -127,10 +127,10 @@ class PacienteDashboard(ctk.CTkFrame):
             for d in diags:
                 card = ctk.CTkFrame(scroll_d, fg_color=PALETTE["surface_alt"], corner_radius=8, border_width=1, border_color=PALETTE["border"])
                 card.pack(fill="x", pady=4)
-                ctk.CTkLabel(card, text=f"🗓️ {d['fecha']}  •  {d['cita_info']}", font=ctk.CTkFont(size=11, weight="bold"), text_color=THEME["primary"], wraplength=330, justify="left", anchor="w").pack(anchor="w", padx=10, pady=(8, 2), fill="x")
-                ctk.CTkLabel(card, text=f"🦷 {d['procedimiento']}", font=ctk.CTkFont(size=11), justify="left", wraplength=330, anchor="w").pack(anchor="w", padx=10, pady=2, fill="x")
+                ctk.CTkLabel(card, text=f"🗓️ {d['fecha']}  •  {d['cita_info']}", font=ctk.CTkFont(size=11, weight="bold"), text_color=THEME["primary"], wraplength=275, justify="left", anchor="w").pack(anchor="w", padx=10, pady=(8, 2), fill="x")
+                ctk.CTkLabel(card, text=f"🦷 {d['procedimiento']}", font=ctk.CTkFont(size=11), justify="left", wraplength=275, anchor="w").pack(anchor="w", padx=10, pady=2, fill="x")
                 if d["medicamentos"] and d["medicamentos"] != "Ninguno":
-                    ctk.CTkLabel(card, text=f"💊 {d['medicamentos']}", font=ctk.CTkFont(size=11), text_color="#10B981", justify="left", wraplength=330, anchor="w").pack(anchor="w", padx=10, pady=(2, 8), fill="x")
+                    ctk.CTkLabel(card, text=f"💊 {d['medicamentos']}", font=ctk.CTkFont(size=11), text_color="#10B981", justify="left", wraplength=275, anchor="w").pack(anchor="w", padx=10, pady=(2, 8), fill="x")
 
         # Columna 1: Mis Citas (FastTable + Cancelar)
         right = ctk.CTkFrame(grid, fg_color=PALETTE["surface"], corner_radius=12, border_width=1, border_color=PALETTE["border"])

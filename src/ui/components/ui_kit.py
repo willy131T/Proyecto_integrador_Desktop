@@ -161,13 +161,15 @@ class FastTable(ctk.CTkFrame):
             style=self._style_name,
         )
 
+        scale = ctk.ScalingTracker.get_widget_scaling(self) or 1.0
         for cid, heading, width, anchor in columns:
             self.tree.heading(cid, text=heading, anchor="w" if anchor == "w" else "center")
             stretch = cid in ("motivo", "nombre", "concepto", "tratamiento")
+            scaled_w = int(round((abs(width) if width else 180) * scale))
             self.tree.column(
                 cid,
-                width=abs(width) if width else 180,
-                minwidth=55,
+                width=scaled_w,
+                minwidth=int(round(50 * scale)),
                 anchor=anchor,
                 stretch=stretch,
             )
@@ -207,14 +209,21 @@ class FastTable(ctk.CTkFrame):
         hdr_fg = "#94A3B8" if dark else "#334155"
         sel_bg = THEME["primary"]
 
+        scale = ctk.ScalingTracker.get_widget_scaling(self) or 1.0
+        body_px = max(12, int(round(12.5 * scale)))
+        hdr_px = max(12, int(round(12.5 * scale)))
+        row_h = max(32, int(round(32 * scale)))
+        pad_x = int(round(10 * scale))
+        pad_y = int(round(7 * scale))
+
         style.configure(
             self._style_name,
             background=bg,
             foreground=fg,
             fieldbackground=bg,
             borderwidth=0,
-            rowheight=36,
-            font=("Segoe UI", 10),
+            rowheight=row_h,
+            font=("Segoe UI", -body_px),
         )
         style.map(
             self._style_name,
@@ -227,8 +236,8 @@ class FastTable(ctk.CTkFrame):
             foreground=hdr_fg,
             borderwidth=0,
             relief="flat",
-            padding=(10, 8),
-            font=("Segoe UI", 10, "bold"),
+            padding=(pad_x, pad_y),
+            font=("Segoe UI", -hdr_px, "bold"),
         )
         style.map(
             f"{self._style_name}.Heading",
