@@ -1,9 +1,22 @@
 ﻿import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / '.env')
+IS_FROZEN = getattr(sys, 'frozen', False)
+# En modo .exe congelado, los recursos empaquetados viven en sys._MEIPASS y los archivos externos junto al .exe
+RESOURCE_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
+BASE_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent.parent
+
+for _env_candidate in (
+    Path.cwd() / '.env',
+    BASE_DIR / '.env',
+    BASE_DIR.parent / '.env',
+    Path(__file__).resolve().parent.parent / '.env',
+):
+    if _env_candidate.exists():
+        load_dotenv(_env_candidate)
+        break
 
 APP_NAME = os.getenv('APP_NAME', 'OdontoCloud Desktop')
 APP_VERSION = '2.0.0'
@@ -17,9 +30,14 @@ elif DATABASE_URL.startswith('postgres://'):
 elif DATABASE_URL.startswith('postgresql://') and not ('+' in DATABASE_URL.split('://')[0]):
     DATABASE_URL = DATABASE_URL.replace('postgresql://', 'postgresql+psycopg://', 1)
 
-ASSETS_DIR = BASE_DIR / 'assets'
-REPORTS_DIR = BASE_DIR / 'reportes'
-REPORTS_DIR.mkdir(exist_ok=True)
+ASSETS_DIR = RESOURCE_DIR / 'assets'
+_reports_base = Path.cwd() if IS_FROZEN and (Path.cwd() / '.env').exists() else BASE_DIR
+REPORTS_DIR = _reports_base / 'reportes'
+try:
+    REPORTS_DIR.mkdir(exist_ok=True)
+except OSError:
+    REPORTS_DIR = Path.home() / 'Documents' / 'OdontoCloud_Reportes'
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 THEME = {
     'primary': '#0284C7',

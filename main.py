@@ -3,20 +3,19 @@ import subprocess
 import threading
 from pathlib import Path
 
-# Auto-detección y cambio transparente al entorno virtual
+# Auto-detección y cambio transparente al entorno virtual (solo en modo script, no en .exe)
 base_dir = Path(__file__).resolve().parent
-venv_python = base_dir / "venv" / "Scripts" / "python.exe"
-
-if venv_python.exists():
-    try:
-        is_in_venv = Path(sys.executable).resolve() == venv_python.resolve()
-    except Exception:
-        is_in_venv = False
-    if not is_in_venv:
-        print(f"🔄 Activando entorno virtual automáticamente: {venv_python}")
-        sys.exit(subprocess.call([str(venv_python)] + sys.argv))
-
-sys.path.insert(0, str(base_dir))
+if not getattr(sys, "frozen", False):
+    venv_python = base_dir / "venv" / "Scripts" / "python.exe"
+    if venv_python.exists():
+        try:
+            is_in_venv = Path(sys.executable).resolve() == venv_python.resolve()
+        except Exception:
+            is_in_venv = False
+        if not is_in_venv:
+            print(f"🔄 Activando entorno virtual automáticamente: {venv_python}")
+            sys.exit(subprocess.call([str(venv_python)] + sys.argv))
+    sys.path.insert(0, str(base_dir))
 
 from config.database import init_db, get_db
 from src.models.usuario import Usuario
